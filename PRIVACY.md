@@ -51,4 +51,4 @@ The app stores Atlassian account IDs and display names of people who resolved in
 
 ## Contact
 
-Open an issue at https://github.com/Hassan1305/Atlassian_Hackathon/issues
+Leave a comment at https://gist.github.com/Hassan1305/ec3c86f71fce6503261f3514279f714e
