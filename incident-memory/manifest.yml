@@ -1,11 +1,11 @@
 modules:
   jira:issuePanel:
-    - key: incident-memory-hello-world-issue-panel
+    - key: incident-memory-panel
       resource: main
       resolver:
         function: resolver
       render: native
-      title: incident-memory
+      title: Incident Memory
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   trigger:
     - key: incident-created-trigger

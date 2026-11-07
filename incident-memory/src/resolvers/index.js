@@ -1,10 +1,53 @@
 import Resolver from '@forge/resolver';
+import { getIssue, adfToText, isIncidentType } from '../lib/jira';
+import { getIncidentSummary } from '../lib/memoryStore';
+import { analyzeIncident, getCachedAnalysis, recordView } from '../lib/analysis';
 
 const resolver = new Resolver();
 
-resolver.define('getText', (req) => {
-  console.log(req);
-  return 'Hello, world!';
+const PANEL_FIELDS = ['summary', 'description', 'issuetype', 'created', 'resolution', 'status'];
+
+const issueRefFromContext = (context) => context?.extension?.issue?.key ?? context?.extension?.issue?.id ?? null;
+
+const loadIssue = async (context) => {
+  const ref = issueRefFromContext(context);
+  if (!ref) throw new Error('No issue in context');
+  const issue = await getIssue(ref, PANEL_FIELDS);
+  return {
+    key: issue.key,
+    title: issue.fields?.summary ?? '',
+    description: adfToText(issue.fields?.description).trim(),
+    createdMs: Date.parse(issue.fields?.created) || Date.now(),
+    typeName: issue.fields?.issuetype?.name ?? '',
+    resolved: Boolean(issue.fields?.resolution),
+    status: issue.fields?.status?.name ?? '',
+  };
+};
+
+// Everything the panel needs on first render. Never calls the LLM.
+resolver.define('getPanel', async ({ context }) => {
+  const incident = await loadIssue(context);
+  const isIncident = isIncidentType(incident.typeName);
+  if (!isIncident) {
+    return { issueKey: incident.key, isIncident: false, typeName: incident.typeName };
+  }
+  const [memory, analysis] = await Promise.all([getIncidentSummary(incident.key), getCachedAnalysis(incident.key)]);
+  return {
+    issueKey: incident.key,
+    isIncident: true,
+    typeName: incident.typeName,
+    status: incident.status,
+    resolved: incident.resolved,
+    memory: memory ? recordView(memory) : null,
+    analysis: analysis ?? null,
+  };
+});
+
+// Recompute matches and recent changes (one LLM call) and cache them.
+resolver.define('refreshAnalysis', async ({ context }) => {
+  const incident = await loadIssue(context);
+  if (!isIncidentType(incident.typeName)) return { error: 'Not an incident' };
+  return analyzeIncident(incident);
 });
 
 export const handler = resolver.getDefinitions();
