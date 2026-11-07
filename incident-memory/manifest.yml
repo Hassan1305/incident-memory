@@ -105,6 +105,21 @@ modules:
           type: string
           required: false
           description: Only include incidents from this Jira project, for example ITO.
+  graph:connector:
+    - key: incident-memory-connector
+      name: Incident Memory
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+      icons:
+        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: graph-conn-change
   llm:
     - key: incident-memory-llm
       model:
@@ -124,6 +139,8 @@ modules:
       handler: index.getRecentChangesAction
     - key: rovo-list-recent
       handler: index.listRecentIncidentsAction
+    - key: graph-conn-change
+      handler: index.onConnectionChange
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -134,6 +151,9 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
 app:
   runtime:
     name: nodejs24.x

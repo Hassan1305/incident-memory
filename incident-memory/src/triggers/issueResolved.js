@@ -8,6 +8,7 @@ import {
 } from '../lib/jira';
 import { summarizeIncident, heuristicSummary } from '../lib/summarize';
 import { buildRecord, saveIncidentSummary } from '../lib/memoryStore';
+import { pushRecords } from '../lib/graphConnector';
 
 const ISSUE_FIELDS = [
   'summary',
@@ -88,5 +89,10 @@ export const onIssueUpdated = async (event) => {
   const record = buildRecord({ issue, summary, fixedBy: findResolver(issue), source });
   await saveIncidentSummary(record);
   await addComment(issue.key, confirmationComment(record));
+  try {
+    await pushRecords([record]);
+  } catch (err) {
+    console.error(`graph push failed for ${issue.key}`, err?.message);
+  }
   console.log(`saved memory for ${issue.key} (source=${source}, failed=${record.failedAttempts.length})`);
 };
