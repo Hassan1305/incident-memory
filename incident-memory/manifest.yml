@@ -14,11 +14,23 @@ modules:
         - avi:jira:created:issue
       filter:
         ignoreSelf: true
+    - key: incident-resolved-trigger
+      function: on-issue-updated
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+  llm:
+    - key: incident-memory-llm
+      model:
+        - claude
   function:
     - key: resolver
       handler: index.handler
     - key: on-issue-created
       handler: index.onIssueCreated
+    - key: on-issue-updated
+      handler: index.onIssueUpdated
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -26,9 +38,47 @@ permissions:
   scopes:
     - read:jira-work
     - write:jira-work
+    - storage:app
 app:
   runtime:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/b226a930-c6ef-4aa7-9ff5-e7c56a502ccf
+  storage:
+    entities:
+      - name: incident-summary
+        attributes:
+          issueKey:
+            type: string
+          projectKey:
+            type: string
+          title:
+            type: string
+          symptom:
+            type: string
+          failedAttempts:
+            type: any
+          rootCause:
+            type: string
+          fix:
+            type: string
+          fixedBy:
+            type: string
+          fixedByAccountId:
+            type: string
+          keywords:
+            type: any
+          createdAt:
+            type: integer
+          resolvedAt:
+            type: integer
+          source:
+            type: string
+        indexes:
+          - resolvedAt
+          - name: by-project-resolved
+            partition:
+              - projectKey
+            range:
+              - resolvedAt

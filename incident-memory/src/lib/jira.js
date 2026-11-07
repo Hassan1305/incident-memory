@@ -20,6 +20,44 @@ export const getIssue = async (issueIdOrKey, fields = ['summary', 'issuetype', '
   return res.json();
 };
 
+// Issue with changelog (most recent histories) for working out who resolved it.
+export const getIssueWithChangelog = async (issueIdOrKey, fields) => {
+  const res = await api
+    .asApp()
+    .requestJira(
+      route`/rest/api/3/issue/${issueIdOrKey}?fields=${fields.join(',')}&expand=changelog`,
+      { headers: { Accept: 'application/json' } }
+    );
+  if (!res.ok) {
+    throw new Error(`GET issue ${issueIdOrKey} failed: ${res.status} ${await res.text()}`);
+  }
+  return res.json();
+};
+
+export const getComments = async (issueIdOrKey, max = 100) => {
+  const res = await api
+    .asApp()
+    .requestJira(route`/rest/api/3/issue/${issueIdOrKey}/comment?maxResults=${max}&orderBy=created`, {
+      headers: { Accept: 'application/json' },
+    });
+  if (!res.ok) {
+    throw new Error(`GET comments ${issueIdOrKey} failed: ${res.status} ${await res.text()}`);
+  }
+  const data = await res.json();
+  return data.comments ?? [];
+};
+
+// Flatten an ADF document (or plain string) to text.
+export const adfToText = (node) => {
+  if (!node) return '';
+  if (typeof node === 'string') return node;
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  const inner = (node.content ?? []).map(adfToText).join('');
+  const blocky = ['paragraph', 'heading', 'listItem', 'codeBlock', 'blockquote'];
+  return blocky.includes(node.type) ? `${inner}\n` : inner;
+};
+
 // body is an Atlassian Document Format (ADF) doc.
 export const addComment = async (issueIdOrKey, body) => {
   const res = await api
@@ -41,4 +79,8 @@ export const adf = {
   paragraph: (...content) => ({ type: 'paragraph', content }),
   text: (text, marks) => (marks ? { type: 'text', text, marks } : { type: 'text', text }),
   strong: (text) => ({ type: 'text', text, marks: [{ type: 'strong' }] }),
+  bulletList: (...items) => ({
+    type: 'bulletList',
+    content: items.map((item) => ({ type: 'listItem', content: [item] })),
+  }),
 };
