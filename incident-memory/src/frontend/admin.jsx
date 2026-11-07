@@ -34,9 +34,19 @@ const Admin = () => {
     setBusy(true);
     setMessage(null);
     try {
+      const before = status?.backfill?.startedAt ?? null;
       await invoke('startBackfill');
-      setMessage('Backfill started. Past resolved incidents are summarized in the background; refresh this page to see progress.');
-      setTimeout(load, 5000);
+      setMessage('Backfill started. Past resolved incidents are summarized in the background.');
+      // Poll for up to ~2 minutes until the new run (and its summaries) show up.
+      for (let i = 0; i < 24; i += 1) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const next = await invoke('getAdminStatus');
+        setStatus(next);
+        if (next?.backfill?.startedAt !== before && next?.backfill?.state === 'done') {
+          setMessage(null);
+          break;
+        }
+      }
     } catch (e) {
       setMessage(e?.message ?? 'Could not start backfill.');
     } finally {

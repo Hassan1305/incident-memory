@@ -44,8 +44,8 @@ export const findReleases = async (fromMs, toMs) => {
         atLabel: 'release day',
         dateOnly: true,
         releaseDate: v.releaseDate,
-        status: 'Released',
-        type: 'Release',
+        status: null,
+        type: null,
         risk: null,
         who: null,
       });

@@ -4,7 +4,7 @@ import { SUMMARY_MODEL } from './summarize';
 
 const MAX_CANDIDATES = 15;
 const MAX_MATCHES = 3;
-const MIN_CONFIDENCE = 0.5;
+const MIN_CONFIDENCE = 0.6; // 0.5 let unrelated incidents through in testing
 
 const STOPWORDS = new Set(
   'the a an and or of to in on for with is are was were be been it this that from at by as not no after before into over our we they users user issue error errors seeing see getting get some all any can cannot cant failed failing fail still'.split(
