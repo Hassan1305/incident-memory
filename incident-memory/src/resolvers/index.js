@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import { getIssue, adfToText, isIncidentType } from '../lib/jira';
+import { getIssue, adfToText, isIncidentType, isResolvedIssue } from '../lib/jira';
 import { getIncidentSummary } from '../lib/memoryStore';
 import { getCachedAnalysis, recordView } from '../lib/analysis';
 import { enqueueJobs } from '../queue/jobs';
@@ -21,7 +21,7 @@ const loadIssue = async (context) => {
     description: adfToText(issue.fields?.description).trim(),
     createdMs: Date.parse(issue.fields?.created) || Date.now(),
     typeName: issue.fields?.issuetype?.name ?? '',
-    resolved: Boolean(issue.fields?.resolution),
+    resolved: isResolvedIssue(issue.fields),
     status: issue.fields?.status?.name ?? '',
   };
 };

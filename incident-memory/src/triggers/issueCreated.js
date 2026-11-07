@@ -25,18 +25,29 @@ const matchBlocks = (m, baseUrl) => {
 
 const hoursLabel = (h) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min before` : `${Math.round(h)} h before`);
 
+// Releases have a day but no time, so show the day instead of hours.
+const whenLabel = (c) => (c.dateOnly ? `released ${c.releaseDate}` : `${hoursLabel(c.hoursBefore)}, ${c.atLabel}`);
+
 const changeItem = (c, baseUrl) => {
   const details = [c.type, c.risk ? `${c.risk} risk` : null, c.status, c.owner].filter(Boolean).join(', ');
   return adf.paragraph(
     keyLink(c.key, baseUrl),
-    adf.text(`: ${c.title} (${hoursLabel(c.hoursBefore)}, ${c.atLabel}${details ? `; ${details}` : ''})`)
+    adf.text(`: ${c.title} (${whenLabel(c)}${details ? `; ${details}` : ''})`)
   );
 };
 
 const buildComment = (analysis, baseUrl) => {
   const { matches, changes, searched, windowHours } = analysis;
   const intro =
-    matches.length === 0
+    searched === 0
+      ? adf.paragraph(
+          adf.strong('Incident Memory: '),
+          adf.text(
+            'no resolved incidents are remembered on this site yet. Write what you try in the comments; ' +
+              'when this incident is resolved it becomes the first memory, and future incidents will be matched against it.'
+          )
+        )
+      : matches.length === 0
       ? adf.paragraph(
           adf.strong('Incident Memory: '),
           adf.text(`no similar past incidents found (searched ${searched}). This one will be remembered once it is resolved.`)
@@ -51,7 +62,7 @@ const buildComment = (analysis, baseUrl) => {
     adf.paragraph(adf.strong(`What changed in the ${windowHours} h before this incident:`)),
     changes.length
       ? adf.bulletList(...changes.map((c) => changeItem(c, baseUrl)))
-      : adf.paragraph(adf.text('No change records found in that window.'))
+      : adf.paragraph(adf.text('No change tickets or Jira releases found in that window.'))
   );
 };
 

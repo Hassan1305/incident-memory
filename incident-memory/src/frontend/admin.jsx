@@ -14,7 +14,7 @@ import ForgeReconciler, {
 import { invoke } from '@forge/bridge';
 
 const BACKFILL_LABEL = {
-  'never-run': 'Not run yet',
+  'never-run': 'Waiting to start (about a minute after install)',
   running: 'Running',
   done: 'Done',
 };
@@ -63,6 +63,41 @@ const Admin = () => {
           {status.graphConnected ? 'Connected' : 'Not connected'}
         </Lozenge>
       </Inline>
+
+      <Stack space="space.100">
+        <Heading size="small">Setup check</Heading>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance={status.setup?.incidentTypes?.length ? 'success' : 'removed'}>
+            {status.setup?.incidentTypes?.length ? 'Ready' : 'Missing'}
+          </Lozenge>
+          <Text>
+            {status.setup?.incidentTypes?.length
+              ? `Incident issue types: ${status.setup.incidentTypes.join(', ')}`
+              : 'No incident issue type yet. Create a Jira Service Management project from an IT service management template; it adds an "Incident" type.'}
+          </Text>
+        </Inline>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance={status.setup?.changeTypes?.length ? 'success' : 'default'}>
+            {status.setup?.changeTypes?.length ? 'Ready' : 'Optional'}
+          </Lozenge>
+          <Text>
+            {status.setup?.changeTypes?.length
+              ? `Change tickets: ${status.setup.changeTypes.join(', ')}. Shown under "What changed" when they start in the 24 h before an incident.`
+              : 'No Change ticket type. "What changed" still lists Jira releases from the 24 h before an incident. Change tickets come with the full IT service management template.'}
+          </Text>
+        </Inline>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance="default">Info</Lozenge>
+          <Text>
+            Incidents count as resolved when they get a resolution or move to a Done status. Write what you tried in
+            comments; the summary is built from them.
+          </Text>
+        </Inline>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance="default">Info</Lozenge>
+          <Text>The "Incident Memory" Rovo agent needs Rovo to be turned on for this site.</Text>
+        </Inline>
+      </Stack>
 
       <Stack space="space.100">
         <Heading size="small">Learn from past incidents</Heading>

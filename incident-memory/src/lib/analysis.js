@@ -41,6 +41,9 @@ export const analyzeIncident = async (incident) => {
       at: new Date(c.at).toISOString(),
       hoursBefore: Math.round(((incident.createdMs - c.at) / 3600000) * 10) / 10,
       atLabel: c.atLabel,
+      // Releases only have a day, not a time.
+      dateOnly: Boolean(c.dateOnly),
+      releaseDate: c.releaseDate ?? null,
       type: c.type,
       risk: c.risk,
       status: c.status,

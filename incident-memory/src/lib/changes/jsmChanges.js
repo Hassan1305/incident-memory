@@ -1,7 +1,7 @@
-import { searchJql, getFieldIdsByName } from '../jira';
+import { searchJql, getFieldIdsByName, getChangeTypeNames } from '../jira';
 
-// Jira Service Management change records ("[System] Change" issues).
-const CHANGE_TYPE_NAME = '[System] Change';
+// Change tickets: Jira Service Management "[System] Change" issues, or any
+// issue type named "Change". Sites without such a type get no results here.
 const FIELD_NAMES = ['Change start date', 'Change completion date', 'Change type', 'Change risk'];
 
 const fmtJqlDate = (ms) => {
@@ -15,6 +15,9 @@ const optionValue = (v) => (v && typeof v === 'object' ? v.value ?? v.name ?? nu
 // Returns changes whose start date, or created date when no start date is set,
 // falls inside [fromMs, toMs]. Each item: { source, key, title, at, status, type, risk, who }.
 export const findJsmChanges = async (fromMs, toMs) => {
+  const changeTypes = await getChangeTypeNames();
+  if (changeTypes.length === 0) return [];
+  const typeList = changeTypes.map((n) => `"${n.replace(/"/g, '\\"')}"`).join(', ');
   const ids = await getFieldIdsByName(FIELD_NAMES);
   const startId = ids['Change start date'];
   const typeId = ids['Change type'];
@@ -28,7 +31,7 @@ export const findJsmChanges = async (fromMs, toMs) => {
   if (startId) {
     windowClauses.push(`("Change start date" >= "${from}" AND "Change start date" <= "${to}")`);
   }
-  const jql = `issuetype = "${CHANGE_TYPE_NAME}" AND (${windowClauses.join(' OR ')}) ORDER BY created DESC`;
+  const jql = `issuetype in (${typeList}) AND (${windowClauses.join(' OR ')}) ORDER BY created DESC`;
 
   const fields = ['summary', 'status', 'created', 'assignee', 'reporter', 'project'];
   for (const id of [startId, typeId, riskId]) if (id) fields.push(id);

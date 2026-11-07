@@ -1,4 +1,5 @@
 import { findJsmChanges } from './jsmChanges';
+import { findReleases } from './releases';
 
 export const CHANGE_WINDOW_HOURS = 24;
 const MAX_CHANGES = 5;
@@ -7,7 +8,10 @@ const MAX_CHANGES = 5;
 // Each source fails independently so one broken source does not hide the others.
 export const findRecentChanges = async (incidentStartMs, windowHours = CHANGE_WINDOW_HOURS) => {
   const fromMs = incidentStartMs - windowHours * 3600 * 1000;
-  const sources = [{ name: 'jsm-change', run: () => findJsmChanges(fromMs, incidentStartMs) }];
+  const sources = [
+    { name: 'jsm-change', run: () => findJsmChanges(fromMs, incidentStartMs) },
+    { name: 'jira-release', run: () => findReleases(fromMs, incidentStartMs) },
+  ];
 
   const results = await Promise.all(
     sources.map(async (s) => {

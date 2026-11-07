@@ -109,6 +109,8 @@ export const getRecentChangesAction = async (payload) => {
       status: c.status,
       owner: c.who,
       source: c.source,
+      // Releases have only a day; hoursBeforeIncident is approximate for them.
+      releaseDate: c.releaseDate ?? null,
     })),
   };
 };

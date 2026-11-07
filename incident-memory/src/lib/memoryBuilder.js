@@ -1,17 +1,36 @@
-import { getIssueWithChangelog, getComments, addComment, isIncidentType, adfToText, adf } from './jira';
+import {
+  getIssueWithChangelog,
+  getComments,
+  addComment,
+  isIncidentType,
+  isResolvedIssue,
+  getStatusCategoryKey,
+  adfToText,
+  adf,
+} from './jira';
 import { summarizeIncident, heuristicSummary } from './summarize';
 import { buildRecord, saveIncidentSummary } from './memoryStore';
 import { pushRecords } from './graphConnector';
 
-const ISSUE_FIELDS = ['summary', 'description', 'issuetype', 'project', 'created', 'resolution', 'resolutiondate', 'assignee'];
+const ISSUE_FIELDS = [
+  'summary',
+  'description',
+  'issuetype',
+  'project',
+  'created',
+  'resolution',
+  'resolutiondate',
+  'status',
+  'statuscategorychangedate',
+  'assignee',
+];
 
-// Person who set the resolution most recently, falling back to the assignee.
+// Person who most recently set the resolution (or, failing that, changed the
+// status), falling back to the assignee.
 const findResolver = (issue) => {
-  const histories = issue.changelog?.histories ?? [];
-  const resolving = histories
-    .filter((h) => (h.items ?? []).some((i) => i.field === 'resolution' && i.to))
-    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0];
-  return resolving?.author ?? issue.fields?.assignee ?? null;
+  const histories = [...(issue.changelog?.histories ?? [])].sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+  const byField = (field) => histories.find((h) => (h.items ?? []).some((i) => i.field === field && i.to));
+  return (byField('resolution') ?? byField('status'))?.author ?? issue.fields?.assignee ?? null;
 };
 
 const confirmationComment = (record) => {
@@ -32,11 +51,16 @@ const confirmationComment = (record) => {
 // Summarize a resolved incident and save it to memory (and Teamwork Graph).
 // postComment: echo the summary to the ticket (live resolves only, not backfill).
 // Returns { saved: true, record } or { saved: false, reason }.
-export const buildMemory = async (issueRef, { postComment = false } = {}) => {
+// fromStatusId: set when triggered by a status change; if that previous status
+// was already Done, the incident was already resolved and is skipped.
+export const buildMemory = async (issueRef, { postComment = false, fromStatusId = null } = {}) => {
   const issue = await getIssueWithChangelog(issueRef, ISSUE_FIELDS);
   const typeName = issue.fields?.issuetype?.name ?? '';
   if (!isIncidentType(typeName)) return { saved: false, reason: `type "${typeName}" is not an incident` };
-  if (!issue.fields?.resolution) return { saved: false, reason: 'not resolved' };
+  if (!isResolvedIssue(issue.fields)) return { saved: false, reason: 'not resolved' };
+  if (fromStatusId && (await getStatusCategoryKey(fromStatusId)) === 'done') {
+    return { saved: false, reason: 'moved between two Done statuses' };
+  }
 
   issue.descriptionText = adfToText(issue.fields?.description).trim();
   const comments = (await getComments(issue.key))

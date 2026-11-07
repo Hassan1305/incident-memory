@@ -27,7 +27,8 @@ export const buildRecord = ({ issue, summary, fixedBy, source }) => ({
   fixedByAccountId: str(fixedBy?.accountId),
   keywords: Array.isArray(summary.keywords) ? summary.keywords.filter(Boolean).slice(0, 15) : [],
   createdAt: toEpochSeconds(issue.fields?.created),
-  resolvedAt: toEpochSeconds(issue.fields?.resolutiondate),
+  // Resolution date, or when the status moved to Done for workflows without resolutions.
+  resolvedAt: toEpochSeconds(issue.fields?.resolutiondate ?? issue.fields?.statuscategorychangedate),
   source,
 });
 

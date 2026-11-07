@@ -2,14 +2,17 @@ import Resolver from '@forge/resolver';
 import { enqueueJobs, getBackfillStatus } from '../queue/jobs';
 import { listRecentIncidentSummaries } from '../lib/memoryStore';
 import { getConnectionId } from '../lib/graphConnector';
+import { getIncidentTypeNames, getChangeTypeNames } from '../lib/jira';
 
 const resolver = new Resolver();
 
 resolver.define('getAdminStatus', async () => {
-  const [status, records, connectionId] = await Promise.all([
+  const [status, records, connectionId, incidentTypes, changeTypes] = await Promise.all([
     getBackfillStatus(),
     listRecentIncidentSummaries(1000),
     getConnectionId(),
+    getIncidentTypeNames().catch(() => []),
+    getChangeTypeNames().catch(() => []),
   ]);
   // A run is done once every queued incident has a saved memory.
   const savedKeys = new Set(records.map((r) => r.issueKey));
@@ -24,6 +27,8 @@ resolver.define('getAdminStatus', async () => {
     memoriesSaved: records.length,
     latest: records.slice(0, 5).map((r) => ({ issueKey: r.issueKey, title: r.title, resolvedAt: r.resolvedAt })),
     graphConnected: Boolean(connectionId),
+    // What this site has, so admins know what will work.
+    setup: { incidentTypes, changeTypes },
   };
 });
 

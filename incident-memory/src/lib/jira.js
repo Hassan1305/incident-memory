@@ -8,6 +8,28 @@ const EXCLUDED_TYPE_PATTERN = /post-incident/i;
 export const isIncidentType = (issueTypeName = '') =>
   INCIDENT_TYPE_PATTERN.test(issueTypeName) && !EXCLUDED_TYPE_PATTERN.test(issueTypeName);
 
+// An issue counts as resolved when it has a resolution OR its status is in the
+// "Done" category. Some workflows (for example the free Basic ITSM template on a
+// site with no resolutions defined) close tickets without setting a resolution.
+export const isResolvedIssue = (fields = {}) =>
+  Boolean(fields.resolution) || fields.status?.statusCategory?.key === 'done';
+
+// When it was resolved: the resolution date, else when the status category last changed.
+export const resolvedDateOf = (fields = {}) => fields.resolutiondate ?? fields.statuscategorychangedate ?? null;
+
+// Status category key ('new' | 'indeterminate' | 'done') for a status id, or null.
+export const getStatusCategoryKey = async (statusId) => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/status/${statusId}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  const status = await res.json();
+  return status.statusCategory?.key ?? null;
+};
+
+// JQL for "resolved" that matches isResolvedIssue.
+export const RESOLVED_JQL = '(resolution is not EMPTY OR statusCategory = Done)';
+
 // asUser: true checks the current user's Jira permissions (use from UI resolvers).
 export const getIssue = async (issueIdOrKey, fields = ['summary', 'issuetype', 'project', 'created'], { asUser = false } = {}) => {
   const res = await (asUser ? api.asUser() : api.asApp())
@@ -52,13 +74,20 @@ export const searchJqlAll = async (jql, fields, maxTotal = 500) => {
   return issues.slice(0, maxTotal);
 };
 
-// Names of all issue types on the site that count as incidents.
-export const getIncidentTypeNames = async () => {
+// Names of all issue types on the site that pass the predicate (deduplicated).
+export const getIssueTypeNames = async (predicate) => {
   const res = await api.asApp().requestJira(route`/rest/api/3/issuetype`, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`GET issuetype failed: ${res.status}`);
   const types = await res.json();
-  return [...new Set(types.map((t) => t.name).filter((n) => isIncidentType(n)))];
+  return [...new Set(types.map((t) => t.name).filter((n) => predicate(n)))];
 };
+
+// Names of all issue types on the site that count as incidents.
+export const getIncidentTypeNames = () => getIssueTypeNames(isIncidentType);
+
+// Change ticket types: "[System] Change" (JSM ITSM) or a plain "Change" type.
+export const isChangeType = (name = '') => /^(\[System\] )?Change$/i.test(name.trim());
+export const getChangeTypeNames = () => getIssueTypeNames(isChangeType);
 
 // Map of field name -> field id, e.g. "Change start date" -> "customfield_10008".
 export const getFieldIdsByName = async (names) => {

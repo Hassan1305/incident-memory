@@ -2,7 +2,7 @@ import { Queue } from '@forge/events';
 import { kvs } from '@forge/kvs';
 import { buildMemory } from '../lib/memoryBuilder';
 import { analyzeIncident } from '../lib/analysis';
-import { getIssue, adfToText, searchJqlAll, getIncidentTypeNames } from '../lib/jira';
+import { getIssue, adfToText, searchJqlAll, getIncidentTypeNames, RESOLVED_JQL } from '../lib/jira';
 import { getIncidentSummary } from '../lib/memoryStore';
 
 // One background queue for all slow work (LLM calls). Consumers may run up to
@@ -37,11 +37,20 @@ export const getBackfillStatus = async () => (await kvs.get(BACKFILL_STATUS_KEY)
 const runBackfillScan = async (trigger) => {
   const typeNames = await getIncidentTypeNames();
   if (typeNames.length === 0) {
-    await kvs.set(BACKFILL_STATUS_KEY, { state: 'done', trigger, startedAt: new Date().toISOString(), found: 0, queued: 0, note: 'No incident issue types on this site.' });
+    await kvs.set(BACKFILL_STATUS_KEY, {
+      state: 'done',
+      trigger,
+      startedAt: new Date().toISOString(),
+      found: 0,
+      queued: 0,
+      note: 'No incident issue types on this site yet. Create an IT service management project, then run the backfill again.',
+    });
+    console.log('backfill scan: no incident issue types on this site');
     return;
   }
   const typeList = typeNames.map((n) => `"${n.replace(/"/g, '\\"')}"`).join(', ');
-  const jql = `issuetype in (${typeList}) AND resolution is not EMPTY AND resolved >= -${BACKFILL_DAYS}d ORDER BY resolved DESC`;
+  // Resolution set OR status in Done (some workflows never set a resolution).
+  const jql = `issuetype in (${typeList}) AND ${RESOLVED_JQL} AND updated >= -${BACKFILL_DAYS}d ORDER BY updated DESC`;
   const issues = await searchJqlAll(jql, ['summary'], BACKFILL_MAX);
 
   const missing = [];
@@ -77,7 +86,10 @@ export const handleJob = async (event) => {
   const job = event?.body ?? {};
   switch (job.type) {
     case 'summarize': {
-      const result = await buildMemory(job.issueRef, { postComment: Boolean(job.postComment) });
+      const result = await buildMemory(job.issueRef, {
+        postComment: Boolean(job.postComment),
+        fromStatusId: job.fromStatusId ?? null,
+      });
       if (!result.saved) console.log(`summarize skipped ${job.issueRef}: ${result.reason}`);
       return;
     }

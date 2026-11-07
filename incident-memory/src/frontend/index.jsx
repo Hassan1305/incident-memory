@@ -87,13 +87,15 @@ const ChangesSection = ({ analysis }) => (
   <Stack space="space.100">
     <Heading size="small">{`What changed in the ${analysis.windowHours} h before`}</Heading>
     {analysis.changes.length === 0 ? (
-      <Text>No change records found in that window.</Text>
+      <Text>No change tickets or Jira releases found in that window.</Text>
     ) : (
       analysis.changes.map((c) => (
-        <Inline key={c.key} space="space.100" alignBlock="center" shouldWrap>
+        <Inline key={`${c.source}-${c.key}-${c.title}`} space="space.100" alignBlock="center" shouldWrap>
           <Link href={browse(c.key)}>{c.key}</Link>
           <Text>{c.title}</Text>
-          <Lozenge appearance="inprogress">{hoursLabel(c.hoursBefore)}</Lozenge>
+          <Lozenge appearance="inprogress">
+            {c.dateOnly ? `released ${c.releaseDate}` : hoursLabel(c.hoursBefore)}
+          </Lozenge>
           {c.risk ? <Lozenge appearance={riskAppearance(c.risk)}>{`${c.risk} risk`}</Lozenge> : null}
           {c.owner ? <Text>{c.owner}</Text> : null}
         </Inline>
@@ -175,7 +177,7 @@ const App = () => {
   if (error && !data) {
     return <SectionMessage appearance="error" title="Incident Memory">{<Text>{error}</Text>}</SectionMessage>;
   }
-  if (!data) return <Spinner label="Loading Incident Memory" />;
+  if (!data) return <Spinner label="Loading past incidents" />;
 
   if (!data.isIncident) {
     return (
@@ -205,6 +207,11 @@ const App = () => {
         </Inline>
         {!analysis ? (
           <Text>Not analyzed yet. New incidents are analyzed automatically when they are created.</Text>
+        ) : analysis.searched === 0 ? (
+          <Text>
+            No resolved incidents are remembered on this site yet. Write what you try in the comments; when this
+            incident is resolved it becomes the first memory.
+          </Text>
         ) : analysis.matches.length === 0 ? (
           <Text>{`No similar past incidents found (searched ${analysis.searched}).`}</Text>
         ) : (
