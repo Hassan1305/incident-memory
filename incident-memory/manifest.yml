@@ -1,0 +1,34 @@
+modules:
+  jira:issuePanel:
+    - key: incident-memory-hello-world-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: incident-memory
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  trigger:
+    - key: incident-created-trigger
+      function: on-issue-created
+      events:
+        - avi:jira:created:issue
+      filter:
+        ignoreSelf: true
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: on-issue-created
+      handler: index.onIssueCreated
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/b226a930-c6ef-4aa7-9ff5-e7c56a502ccf

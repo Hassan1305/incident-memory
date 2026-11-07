@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+._*
+
+# Node
+node_modules/
+
+# Forge
+.forge/
+
+# Local env
+.env
