@@ -1,4 +1,4 @@
-import { kvs } from '@forge/kvs';
+import { kvs, Sort } from '@forge/kvs';
 
 // Custom entity declared in manifest.yml under app.storage.entities.
 export const INCIDENT_ENTITY = 'incident-summary';
@@ -35,3 +35,17 @@ export const saveIncidentSummary = (record) =>
   kvs.entity(INCIDENT_ENTITY).set(record.issueKey, record);
 
 export const getIncidentSummary = (issueKey) => kvs.entity(INCIDENT_ENTITY).get(issueKey);
+
+// Most recently resolved incidents first. Pages of 100 (the API maximum).
+export const listRecentIncidentSummaries = async (maxRecords = 500) => {
+  const records = [];
+  let cursor;
+  do {
+    let q = kvs.entity(INCIDENT_ENTITY).query().index('resolvedAt').sort(Sort.DESC).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    records.push(...page.results.map((r) => r.value));
+    cursor = page.nextCursor;
+  } while (cursor && records.length < maxRecords);
+  return records.slice(0, maxRecords);
+};

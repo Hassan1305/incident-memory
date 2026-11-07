@@ -20,6 +20,16 @@ export const getIssue = async (issueIdOrKey, fields = ['summary', 'issuetype', '
   return res.json();
 };
 
+// Site base URL, e.g. https://example.atlassian.net, for building browse links.
+export const getSiteBaseUrl = async () => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/serverInfo`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  const info = await res.json();
+  return info.baseUrl ?? null;
+};
+
 // Issue with changelog (most recent histories) for working out who resolved it.
 export const getIssueWithChangelog = async (issueIdOrKey, fields) => {
   const res = await api
@@ -79,6 +89,7 @@ export const adf = {
   paragraph: (...content) => ({ type: 'paragraph', content }),
   text: (text, marks) => (marks ? { type: 'text', text, marks } : { type: 'text', text }),
   strong: (text) => ({ type: 'text', text, marks: [{ type: 'strong' }] }),
+  link: (text, href) => ({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] }),
   bulletList: (...items) => ({
     type: 'bulletList',
     content: items.map((item) => ({ type: 'listItem', content: [item] })),

@@ -12,7 +12,7 @@ Return ONLY a JSON object, no prose, with exactly these keys:
 - "rootCause": the underlying cause, one or two sentences. Use "" if it is not stated.
 - "fix": what finally resolved it, one or two sentences. Use "" if it is not stated.
 - "keywords": array of up to 10 lowercase keywords (systems, error codes, components) useful for matching similar incidents.
-Only use facts present in the ticket. Do not invent causes or fixes.`;
+Only use facts present in the ticket. Do not invent causes, fixes, timing or sequence of events.`;
 
 const buildTicketText = ({ issue, comments }) => {
   const parts = [
