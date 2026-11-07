@@ -34,6 +34,14 @@ modules:
         - get-incident-memory
         - get-recent-changes
         - list-recent-incidents
+  rovo:mcp:
+    - key: incident-memory-mcp
+      name: Incident Memory MCP
+      tools:
+        - find-similar-incidents
+        - get-incident-memory
+        - get-recent-changes
+        - list-recent-incidents
   action:
     - key: find-similar-incidents
       name: Find similar past incidents
