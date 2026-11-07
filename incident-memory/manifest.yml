@@ -20,6 +20,21 @@ modules:
         - avi:jira:updated:issue
       filter:
         ignoreSelf: true
+    - key: app-installed-trigger
+      function: on-app-installed
+      events:
+        - avi:forge:installed:app
+  consumer:
+    - key: job-consumer
+      queue: incident-memory-jobs
+      function: job-worker
+  jira:adminPage:
+    - key: incident-memory-admin
+      resource: admin
+      title: Incident Memory
+      render: native
+      resolver:
+        function: admin-resolver
   rovo:agent:
     - key: incident-memory-agent
       name: Incident Memory
@@ -141,11 +156,20 @@ modules:
       handler: index.listRecentIncidentsAction
     - key: graph-conn-change
       handler: index.onConnectionChange
+    - key: on-app-installed
+      handler: index.onAppInstalled
+    - key: job-worker
+      handler: index.handleJob
+      timeoutSeconds: 600
+    - key: admin-resolver
+      handler: index.adminHandler
 resources:
   - key: main
     path: src/frontend/index.jsx
   - key: agent-prompt
     path: resources/agent
+  - key: admin
+    path: src/frontend/admin.jsx
 permissions:
   scopes:
     - read:jira-work

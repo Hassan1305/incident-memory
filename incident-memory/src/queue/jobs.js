@@ -1,0 +1,96 @@
+import { Queue } from '@forge/events';
+import { kvs } from '@forge/kvs';
+import { buildMemory } from '../lib/memoryBuilder';
+import { analyzeIncident } from '../lib/analysis';
+import { getIssue, adfToText, searchJqlAll, getIncidentTypeNames } from '../lib/jira';
+import { getIncidentSummary } from '../lib/memoryStore';
+
+// One background queue for all slow work (LLM calls). Consumers may run up to
+// 900 s, while UI resolvers are limited to 25 s.
+export const JOB_QUEUE = 'incident-memory-jobs';
+const queue = new Queue({ key: JOB_QUEUE });
+
+const PUSH_BATCH = 50; // max events per push
+const LLM_CONCURRENCY = { key: 'llm', limit: 2 }; // keep well under the LLM rate limits
+
+export const BACKFILL_STATUS_KEY = 'backfill-status';
+const BACKFILL_DAYS = 365;
+const BACKFILL_MAX = 300;
+
+// jobs: [{ type, ... }]. Optional delayInSeconds per job.
+export const enqueueJobs = async (jobs) => {
+  for (let i = 0; i < jobs.length; i += PUSH_BATCH) {
+    await queue.push(
+      jobs.slice(i, i + PUSH_BATCH).map(({ delayInSeconds, ...body }) => ({
+        body,
+        ...(delayInSeconds ? { delayInSeconds } : {}),
+        ...(body.type === 'scan' ? {} : { concurrency: LLM_CONCURRENCY }),
+      }))
+    );
+  }
+};
+
+export const getBackfillStatus = async () => (await kvs.get(BACKFILL_STATUS_KEY)) ?? { state: 'never-run' };
+
+// Find resolved incidents from the last year that are not in memory yet and
+// queue a summarize job for each.
+const runBackfillScan = async (trigger) => {
+  const typeNames = await getIncidentTypeNames();
+  if (typeNames.length === 0) {
+    await kvs.set(BACKFILL_STATUS_KEY, { state: 'done', trigger, startedAt: new Date().toISOString(), found: 0, queued: 0, note: 'No incident issue types on this site.' });
+    return;
+  }
+  const typeList = typeNames.map((n) => `"${n.replace(/"/g, '\\"')}"`).join(', ');
+  const jql = `issuetype in (${typeList}) AND resolution is not EMPTY AND resolved >= -${BACKFILL_DAYS}d ORDER BY resolved DESC`;
+  const issues = await searchJqlAll(jql, ['summary'], BACKFILL_MAX);
+
+  const missing = [];
+  for (const i of issues) {
+    if (!(await getIncidentSummary(i.key))) missing.push(i.key);
+  }
+  await enqueueJobs(missing.map((key) => ({ type: 'summarize', issueRef: key, postComment: false, backfill: true })));
+  await kvs.set(BACKFILL_STATUS_KEY, {
+    state: missing.length ? 'running' : 'done',
+    trigger,
+    startedAt: new Date().toISOString(),
+    found: issues.length,
+    alreadySaved: issues.length - missing.length,
+    queued: missing.length,
+    // Kept so the admin page can tell when every queued incident is saved.
+    queuedKeys: missing,
+  });
+  console.log(`backfill scan: found=${issues.length} queued=${missing.length}`);
+};
+
+const loadIncident = async (issueRef) => {
+  const issue = await getIssue(issueRef, ['summary', 'description', 'created']);
+  return {
+    key: issue.key,
+    title: issue.fields?.summary ?? '',
+    description: adfToText(issue.fields?.description).trim(),
+    createdMs: Date.parse(issue.fields?.created) || Date.now(),
+  };
+};
+
+// consumer module handler. Payload is on event.body.
+export const handleJob = async (event) => {
+  const job = event?.body ?? {};
+  switch (job.type) {
+    case 'summarize': {
+      const result = await buildMemory(job.issueRef, { postComment: Boolean(job.postComment) });
+      if (!result.saved) console.log(`summarize skipped ${job.issueRef}: ${result.reason}`);
+      return;
+    }
+    case 'analyze': {
+      const incident = await loadIncident(job.issueRef);
+      await analyzeIncident(incident);
+      console.log(`analyzed ${incident.key}`);
+      return;
+    }
+    case 'scan':
+      await runBackfillScan(job.trigger ?? 'manual');
+      return;
+    default:
+      console.warn('unknown job type', job.type);
+  }
+};

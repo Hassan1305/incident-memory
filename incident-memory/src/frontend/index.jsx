@@ -145,13 +145,26 @@ const App = () => {
       .catch((e) => setError(e?.message ?? 'Could not load Incident Memory.'));
   }, []);
 
+  // Analysis runs in the background; poll until a newer result is cached.
   const refresh = async () => {
     setRefreshing(true);
     setError(null);
+    const before = data?.analysis?.computedAt ?? null;
     try {
-      const analysis = await invoke('refreshAnalysis');
-      if (analysis?.error) setError(analysis.error);
-      else setData((d) => ({ ...d, analysis }));
+      const res = await invoke('refreshAnalysis');
+      if (res?.error) {
+        setError(res.error);
+        return;
+      }
+      for (let i = 0; i < 30; i += 1) {
+        await new Promise((r) => setTimeout(r, 4000));
+        const next = await invoke('getPanel');
+        if (next?.analysis?.computedAt && next.analysis.computedAt !== before) {
+          setData(next);
+          return;
+        }
+      }
+      setError('Still analyzing. Reopen the panel in a minute.');
     } catch (e) {
       setError(e?.message ?? 'Analysis failed. Try again.');
     } finally {

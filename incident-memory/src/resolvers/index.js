@@ -1,7 +1,8 @@
 import Resolver from '@forge/resolver';
 import { getIssue, adfToText, isIncidentType } from '../lib/jira';
 import { getIncidentSummary } from '../lib/memoryStore';
-import { analyzeIncident, getCachedAnalysis, recordView } from '../lib/analysis';
+import { getCachedAnalysis, recordView } from '../lib/analysis';
+import { enqueueJobs } from '../queue/jobs';
 
 const resolver = new Resolver();
 
@@ -12,7 +13,8 @@ const issueRefFromContext = (context) => context?.extension?.issue?.key ?? conte
 const loadIssue = async (context) => {
   const ref = issueRefFromContext(context);
   if (!ref) throw new Error('No issue in context');
-  const issue = await getIssue(ref, PANEL_FIELDS);
+  // As the viewing user, so the panel only works for people who can see the issue.
+  const issue = await getIssue(ref, PANEL_FIELDS, { asUser: true });
   return {
     key: issue.key,
     title: issue.fields?.summary ?? '',
@@ -43,11 +45,13 @@ resolver.define('getPanel', async ({ context }) => {
   };
 });
 
-// Recompute matches and recent changes (one LLM call) and cache them.
+// Recompute matches and recent changes. The LLM call can exceed the 25 s UI
+// limit, so it runs on the background queue; the panel polls getPanel.
 resolver.define('refreshAnalysis', async ({ context }) => {
   const incident = await loadIssue(context);
   if (!isIncidentType(incident.typeName)) return { error: 'Not an incident' };
-  return analyzeIncident(incident);
+  await enqueueJobs([{ type: 'analyze', issueRef: incident.key }]);
+  return { queued: true };
 });
 
 export const handler = resolver.getDefinitions();

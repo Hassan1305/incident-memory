@@ -8,9 +8,9 @@ const EXCLUDED_TYPE_PATTERN = /post-incident/i;
 export const isIncidentType = (issueTypeName = '') =>
   INCIDENT_TYPE_PATTERN.test(issueTypeName) && !EXCLUDED_TYPE_PATTERN.test(issueTypeName);
 
-export const getIssue = async (issueIdOrKey, fields = ['summary', 'issuetype', 'project', 'created']) => {
-  const res = await api
-    .asApp()
+// asUser: true checks the current user's Jira permissions (use from UI resolvers).
+export const getIssue = async (issueIdOrKey, fields = ['summary', 'issuetype', 'project', 'created'], { asUser = false } = {}) => {
+  const res = await (asUser ? api.asUser() : api.asApp())
     .requestJira(route`/rest/api/3/issue/${issueIdOrKey}?fields=${fields.join(',')}`, {
       headers: { Accept: 'application/json' },
     });
@@ -32,6 +32,32 @@ export const searchJql = async (jql, fields, maxResults = 50) => {
   }
   const data = await res.json();
   return data.issues ?? [];
+};
+
+// All issues for a JQL query, following nextPageToken, up to maxTotal.
+export const searchJqlAll = async (jql, fields, maxTotal = 500) => {
+  const issues = [];
+  let nextPageToken;
+  do {
+    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jql, fields, maxResults: 100, ...(nextPageToken ? { nextPageToken } : {}) }),
+    });
+    if (!res.ok) throw new Error(`JQL search failed: ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    issues.push(...(data.issues ?? []));
+    nextPageToken = data.isLast ? undefined : data.nextPageToken;
+  } while (nextPageToken && issues.length < maxTotal);
+  return issues.slice(0, maxTotal);
+};
+
+// Names of all issue types on the site that count as incidents.
+export const getIncidentTypeNames = async () => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issuetype`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`GET issuetype failed: ${res.status}`);
+  const types = await res.json();
+  return [...new Set(types.map((t) => t.name).filter((n) => isIncidentType(n)))];
 };
 
 // Map of field name -> field id, e.g. "Change start date" -> "customfield_10008".
