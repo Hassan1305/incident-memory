@@ -1,5 +1,6 @@
 import { getIssue, addComment, isIncidentType, adfToText, getSiteBaseUrl, adf } from '../lib/jira';
 import { findSimilarIncidents } from '../lib/match';
+import { findRecentChanges, CHANGE_WINDOW_HOURS } from '../lib/changes';
 
 const formatDate = (epochSeconds) =>
   epochSeconds ? new Date(epochSeconds * 1000).toISOString().slice(0, 10) : 'unknown date';
@@ -22,21 +23,45 @@ const matchBlocks = (match, baseUrl) => {
   ];
 };
 
-const buildComment = ({ matches, searched }, baseUrl) => {
-  if (matches.length === 0) {
-    return adf.doc(
-      adf.paragraph(
-        adf.strong('Incident Memory: '),
-        adf.text(`no similar past incidents found (searched ${searched}). This one will be remembered once it is resolved.`)
-      )
-    );
-  }
+const hoursBefore = (incidentStartMs, atMs) => {
+  const h = (incidentStartMs - atMs) / 3600000;
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min before` : `${Math.round(h)} h before`;
+};
+
+const changeItem = (change, incidentStartMs, baseUrl) => {
+  const keyNode =
+    baseUrl && change.key ? adf.link(change.key, `${baseUrl}/browse/${change.key}`) : adf.strong(change.key ?? '');
+  const details = [change.type, change.risk ? `${change.risk} risk` : null, change.status, change.who]
+    .filter(Boolean)
+    .join(', ');
+  return adf.paragraph(
+    keyNode,
+    adf.text(`: ${change.title} (${hoursBefore(incidentStartMs, change.at)}, ${change.atLabel}${details ? `; ${details}` : ''})`)
+  );
+};
+
+const changesBlocks = (changes, incidentStartMs, windowHours, baseUrl) => [
+  adf.paragraph(adf.strong(`What changed in the ${windowHours} h before this incident:`)),
+  changes.length
+    ? adf.bulletList(...changes.map((c) => changeItem(c, incidentStartMs, baseUrl)))
+    : adf.paragraph(adf.text('No change records found in that window.')),
+];
+
+const buildComment = ({ matches, searched }, changes, incidentStartMs, baseUrl) => {
+  const intro =
+    matches.length === 0
+      ? adf.paragraph(
+          adf.strong('Incident Memory: '),
+          adf.text(`no similar past incidents found (searched ${searched}). This one will be remembered once it is resolved.`)
+        )
+      : adf.paragraph(
+          adf.strong('Incident Memory: '),
+          adf.text(`${matches.length} similar past incident${matches.length > 1 ? 's' : ''}. Check what already failed before repeating it.`)
+        );
   return adf.doc(
-    adf.paragraph(
-      adf.strong('Incident Memory: '),
-      adf.text(`${matches.length} similar past incident${matches.length > 1 ? 's' : ''}. Check what already failed before repeating it.`)
-    ),
-    ...matches.flatMap((m) => matchBlocks(m, baseUrl))
+    intro,
+    ...matches.flatMap((m) => matchBlocks(m, baseUrl)),
+    ...changesBlocks(changes, incidentStartMs, CHANGE_WINDOW_HOURS, baseUrl)
   );
 };
 
@@ -63,10 +88,17 @@ export const onIssueCreated = async (event) => {
     description: adfToText(issue.fields?.description).trim(),
   };
 
-  const [result, baseUrl] = await Promise.all([findSimilarIncidents(incident), getSiteBaseUrl()]);
-  await addComment(issue.key, buildComment(result, baseUrl));
+  const incidentStartMs = Date.parse(issue.fields?.created) || Date.now();
+  const [result, changes, baseUrl] = await Promise.all([
+    findSimilarIncidents(incident),
+    findRecentChanges(incidentStartMs),
+    getSiteBaseUrl(),
+  ]);
+  await addComment(issue.key, buildComment(result, changes, incidentStartMs, baseUrl));
   console.log(
     `commented on ${issue.key}: ${result.matches.length} matches via ${result.method} (searched ${result.searched}) ` +
-      result.matches.map((m) => `${m.record.issueKey}:${m.confidence}`).join(',')
+      result.matches.map((m) => `${m.record.issueKey}:${m.confidence}`).join(',') +
+      `; ${changes.length} changes ` +
+      changes.map((c) => c.key).join(',')
   );
 };

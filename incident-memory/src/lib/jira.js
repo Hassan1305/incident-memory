@@ -20,6 +20,33 @@ export const getIssue = async (issueIdOrKey, fields = ['summary', 'issuetype', '
   return res.json();
 };
 
+// Run a JQL search (enhanced search endpoint). Returns issues from the first page.
+export const searchJql = async (jql, fields, maxResults = 50) => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jql, fields, maxResults }),
+  });
+  if (!res.ok) {
+    throw new Error(`JQL search failed: ${res.status} ${await res.text()}`);
+  }
+  const data = await res.json();
+  return data.issues ?? [];
+};
+
+// Map of field name -> field id, e.g. "Change start date" -> "customfield_10008".
+export const getFieldIdsByName = async (names) => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/field`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return {};
+  const fields = await res.json();
+  const wanted = new Set(names.map((n) => n.toLowerCase()));
+  return Object.fromEntries(
+    fields.filter((f) => wanted.has((f.name ?? '').toLowerCase())).map((f) => [f.name, f.id])
+  );
+};
+
 // Site base URL, e.g. https://example.atlassian.net, for building browse links.
 export const getSiteBaseUrl = async () => {
   const res = await api.asApp().requestJira(route`/rest/api/3/serverInfo`, {
