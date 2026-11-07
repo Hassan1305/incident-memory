@@ -20,6 +20,83 @@ modules:
         - avi:jira:updated:issue
       filter:
         ignoreSelf: true
+  rovo:agent:
+    - key: incident-memory-agent
+      name: Incident Memory
+      description: Finds similar past incidents, what was tried and failed, the fix, who fixed it, and what changed before an incident.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Have we seen this incident before?
+        - What changed before this incident started?
+        - What incidents did we resolve in the last 30 days?
+      actions:
+        - find-similar-incidents
+        - get-incident-memory
+        - get-recent-changes
+        - list-recent-incidents
+  action:
+    - key: find-similar-incidents
+      name: Find similar past incidents
+      function: rovo-find-similar
+      actionVerb: GET
+      description: Find past resolved incidents similar to an incident or symptoms. Returns each match with what was tried and failed, root cause, fix and who fixed it. Uses the viewed issue if no key is given.
+      inputs:
+        issueKey:
+          title: Incident issue key
+          type: string
+          required: false
+          description: Jira issue key of the incident, for example ITO-123. Leave empty to use the issue the user is viewing.
+        description:
+          title: Symptoms
+          type: string
+          required: false
+          description: Free text description of the symptoms or error, used when there is no issue key or to add detail.
+    - key: get-incident-memory
+      name: Get incident memory
+      function: rovo-get-memory
+      actionVerb: GET
+      description: |
+        Get the saved memory of one resolved incident: symptom, what was tried and failed, root cause, fix and who fixed it.
+      inputs:
+        issueKey:
+          title: Incident issue key
+          type: string
+          required: false
+          description: Jira issue key of the resolved incident, for example ITO-123. Leave empty to use the issue the user is viewing.
+    - key: get-recent-changes
+      name: Get changes before an incident
+      function: rovo-recent-changes
+      actionVerb: GET
+      description: |
+        List change records (deployments, upgrades, config changes) that started in the hours before an incident was created, newest first.
+      inputs:
+        issueKey:
+          title: Incident issue key
+          type: string
+          required: false
+          description: Jira issue key of the incident, for example ITO-123. Leave empty to use the issue the user is viewing.
+        hours:
+          title: Hours before
+          type: integer
+          required: false
+          description: How many hours before the incident to look back. Default 24, maximum 168.
+    - key: list-recent-incidents
+      name: List recent incidents
+      function: rovo-list-recent
+      actionVerb: GET
+      description: |
+        List incidents resolved recently that are saved in Incident Memory, with their symptom, root cause and fix.
+      inputs:
+        days:
+          title: Days
+          type: integer
+          required: false
+          description: How many days back to look. Default 30.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Only include incidents from this Jira project, for example ITO.
   llm:
     - key: incident-memory-llm
       model:
@@ -31,9 +108,19 @@ modules:
       handler: index.onIssueCreated
     - key: on-issue-updated
       handler: index.onIssueUpdated
+    - key: rovo-find-similar
+      handler: index.findSimilarIncidentsAction
+    - key: rovo-get-memory
+      handler: index.getIncidentMemoryAction
+    - key: rovo-recent-changes
+      handler: index.getRecentChangesAction
+    - key: rovo-list-recent
+      handler: index.listRecentIncidentsAction
 resources:
   - key: main
     path: src/frontend/index.jsx
+  - key: agent-prompt
+    path: resources/agent
 permissions:
   scopes:
     - read:jira-work
