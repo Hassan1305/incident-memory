@@ -1,0 +1,166 @@
+# Incident Memory
+
+**Your team never fixes the same incident twice.**
+
+Incident Memory is an Atlassian Forge app for Jira and Jira Service Management. It remembers every resolved incident: what was tried and failed, the root cause, the fix, and who fixed it. When a new incident opens, it shows the matching past incidents and what changed in the 24 hours before things broke.
+
+Built for **Atlassian Codegeist 2026**, category **Apps for Software Teams**.
+
+- Testing guide for judges: [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)
+- Privacy policy and terms: [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md)
+
+---
+
+## The problem
+
+During an incident, teams waste time repeating fixes that already failed last time. The answer is usually somewhere in an old ticket's comments, but nobody finds it at 2 a.m. Existing tools find similar tickets; they don't tell you **what not to try again**, and they don't connect the incident to **what changed just before it started**.
+
+## What it does
+
+| When | What happens |
+|---|---|
+| An incident is created | Within seconds the app comments with up to 3 similar past incidents (with a match score and why they are similar), what was tried and failed, the root cause, the fix, who fixed it, and change tickets or Jira releases from the 24 hours before. |
+| You work the incident | Write what you try in comments, as usual. |
+| The incident is resolved | AI reads the description and comments and saves a short memory: symptom, failed attempts, root cause, fix, fixer. It posts the summary on the ticket. |
+| The app is installed | It learns from incidents resolved in the last 365 days (up to 300), so it is useful on day one. |
+
+### Where it shows up
+
+- **Comment** on every new incident.
+- **Issue panel** "Incident Memory" on incident tickets: match cards, confidence, failed attempts, fix, fixer, recent changes, and a Refresh button.
+- **Rovo agent** "Incident Memory": ask "Have we seen this incident before?" or "What changed before this incident started?"
+- **MCP tools**: the same four actions, available to Rovo Studio agents and MCP clients.
+- **Teamwork Graph**: each memory is written to the graph as a document, so Rovo Search and other agents can find it.
+- **Admin page** (Jira settings, Apps, Incident Memory): memories saved, setup check, backfill status and a "Run backfill now" button.
+
+## Bonus prize features
+
+| Prize | How Incident Memory uses it |
+|---|---|
+| **Best Agents** | `rovo:agent` "Incident Memory" with four reusable `action` modules (all `GET`): `find-similar-incidents`, `get-incident-memory`, `get-recent-changes`, `list-recent-incidents`. |
+| **Best app with Atlassian MCP** | `rovo:mcp` module "Incident Memory MCP" exposes the same four actions as MCP tools. Verified from a Rovo Studio custom agent. |
+| **Best Teamwork Graph integration** | `graph:connector` "Incident Memory" writes each memory as an `atlassian:document`, linked to its Jira incident, and backfills on connect. |
+| **Runs on Atlassian** | No egress. Data is stored in Forge hosted storage and AI runs on Forge LLM (Atlassian-hosted Claude). The CLI reports the app as eligible. |
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Jira
+    A[Incident created]
+    B[Incident resolved<br/>resolution set or Done status]
+    C[Panel opened / Rovo asked]
+    D[App installed]
+  end
+  subgraph Forge app
+    T1[Trigger: created]
+    T2[Trigger: updated]
+    Q[(Async queue<br/>LLM work, up to 600 s)]
+    S[Summarizer<br/>Forge LLM]
+    M[Matcher<br/>keyword prefilter + LLM rerank]
+    CH[Change finder<br/>JSM change tickets + Jira releases]
+  end
+  subgraph Results
+    KV[(Forge storage<br/>incident-summary entity)]
+    CM[Comment + issue panel]
+    RV[Rovo agent + MCP tools]
+    TG[(Teamwork Graph)]
+  end
+  A --> T1 --> M & CH --> CM
+  B --> T2 --> Q --> S --> KV
+  S --> TG
+  D --> Q
+  C --> RV
+  KV --> M
+  RV --> M & CH & KV
+```
+
+Key design choices:
+
+- **Matching** loads up to 500 recent memories, picks the top 15 by keyword overlap (keywords count double), then asks Claude to rerank by symptom, system and likely cause. Up to 3 matches with confidence 0.6 or higher are shown. If the LLM fails, the top keyword matches are used.
+- **Slow work runs in the background.** UI functions are limited to 25 seconds, so summaries, panel refreshes and the backfill run on an async events queue (consumer timeout 600 s, at most 2 LLM calls at once). Matching results are cached per incident, so opening the panel never triggers an AI call.
+- **"Resolved" means** a resolution is set **or** the status moves to a Done category. Free Jira Service Management templates often close tickets without a resolution. Moves between two Done statuses are skipped.
+- **"What changed"** lists Jira Service Management change tickets (`[System] Change` or `Change`) by their Change start date, plus Jira releases released in the window (day precision). Changes are labelled as candidates, not proven causes.
+- **Security:** the issue panel reads the issue as the viewing user, so it only works for people who can see the issue. Rovo action inputs are validated before use.
+
+## Forge modules
+
+| Module | Key | Purpose |
+|---|---|---|
+| `jira:issuePanel` | `incident-memory-panel` | UI Kit panel on incident tickets |
+| `jira:adminPage` | `incident-memory-admin` | Setup check, backfill, status |
+| `trigger` | `incident-created-trigger` | `avi:jira:created:issue` |
+| `trigger` | `incident-resolved-trigger` | `avi:jira:updated:issue` |
+| `trigger` | `app-installed-trigger` | `avi:forge:installed:app`, queues the backfill |
+| `consumer` | `job-consumer` | Queue `incident-memory-jobs`: summarize, analyze, scan |
+| `rovo:agent` | `incident-memory-agent` | Rovo agent with 4 actions |
+| `action` | 4 keys above | Reusable read-only actions |
+| `rovo:mcp` | `incident-memory-mcp` | Exposes the actions as MCP tools |
+| `graph:connector` | `incident-memory-connector` | Writes memories to Teamwork Graph |
+| `llm` | `incident-memory-llm` | Forge LLM, model family `claude` |
+| `storage.entities` | `incident-summary` | Indexed by resolution date and project |
+
+Scopes: `read:jira-work`, `write:jira-work` (comments), `storage:app`, `read:object:jira`, `write:object:jira`, `delete:object:jira` (Teamwork Graph).
+
+## Install
+
+**Judges:** use the installation link in the Devpost submission, then follow [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md).
+
+Requirements on the site:
+- Jira Service Management with a project that has an **Incident** issue type (any IT service management template).
+- For the Rovo agent: **Rovo** turned on for the site.
+- Optional: change tickets (full IT service management template) or Jira releases, for the "What changed" section.
+- Optional: an org admin connects the Teamwork Graph connector in Atlassian Administration: Apps, Sites, your site, Connected apps, Incident Memory, Connections, Connect.
+
+## Develop
+
+Requires Node.js 22.23.4+ or 24.22.1+ and the Forge CLI (`npm install -g @forge/cli`).
+
+```bash
+cd incident-memory
+npm install
+forge lint
+forge deploy -e development --non-interactive
+forge install -e development --site <your-site>.atlassian.net -p Jira --non-interactive
+forge logs -e development -s 15m
+```
+
+Project layout:
+
+```
+incident-memory/
+  manifest.yml
+  resources/agent/prompt.txt       Rovo agent instructions
+  src/frontend/index.jsx           Issue panel (UI Kit)
+  src/frontend/admin.jsx           Admin page (UI Kit)
+  src/resolvers/                   Panel and admin resolvers
+  src/triggers/                    Created, updated and installed triggers
+  src/queue/jobs.js                Background queue: summarize, analyze, scan
+  src/rovo/actions.js              Rovo / MCP action handlers
+  src/lib/summarize.js             LLM summary of a resolved incident
+  src/lib/match.js                 Similar-incident matching
+  src/lib/changes/                 Change tickets and Jira releases
+  src/lib/memoryStore.js           Forge custom entity storage
+  src/lib/graphConnector.js        Teamwork Graph connector
+```
+
+## Teamwork Graph connector documentation
+
+Atlassian asks connector apps to document the following.
+
+- **Data scope:** one `atlassian:document` per resolved incident that Incident Memory has summarized. Content: incident key and title, symptom, what was tried and failed, root cause, fix, who fixed it (display name), keywords. Each document is associated with its Jira incident (`issueIdOrKeys`). Source data comes only from the same Jira site; nothing is fetched from outside Atlassian.
+- **Permissions:** documents are visible to the whole workspace (`ATLASSIAN_WORKSPACE`). They summarize incidents on the same site, which are normally visible to the IT team. `replicatesPermissions` is `false`; do not connect the connector if incident content must stay restricted to specific projects.
+- **Sync behaviour:** `upsert`. On connect, all saved memories are sent (batches of 100). After that, each newly resolved incident is sent right after its memory is saved (incremental). A re-resolved incident replaces its document (`updateSequenceNumber` is the resolution time).
+- **Data deletion:** disconnecting the connector deletes its data from Teamwork Graph (handled by Atlassian). Uninstalling the app removes Forge storage per Atlassian's retention policy.
+- **Customer controls:** an org admin connects or disconnects the connector in Atlassian Administration. The app works fully without it.
+
+## Known limitations
+
+- Atlassian has no read API or event for Jira deployment data in Forge, and a single Forge app cannot hold both Jira and Bitbucket modules outside the Global Apps EAP, so Bitbucket deploys are not a change source yet.
+- Jira releases have day precision only, so they are shown as "released <date>" instead of hours before.
+- External MCP clients (`https://mcp.atlassian.com/forge/<appId>`) could not be verified on the Forge demo site: the OAuth consent screen listed no supported site. The tools work from Rovo Studio agents.
+- The app summarizes what is written in the ticket. If nobody writes what they tried, there is nothing to remember.
+
+## License
+
+Copyright 2026 Hassan Nawaz Khan. Built for Atlassian Codegeist 2026. See [TERMS.md](TERMS.md).
