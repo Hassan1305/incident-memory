@@ -9,7 +9,8 @@ import {
   adf,
 } from './jira';
 import { summarizeIncident, heuristicSummary } from './summarize';
-import { buildRecord, saveIncidentSummary } from './memoryStore';
+import { buildRecord, saveIncidentSummary, getIncidentSummary } from './memoryStore';
+import { isLlmEnabled } from './llmConfig';
 import { pushRecords } from './graphConnector';
 
 const ISSUE_FIELDS = [
@@ -53,13 +54,18 @@ const confirmationComment = (record) => {
 // Returns { saved: true, record } or { saved: false, reason }.
 // fromStatusId: set when triggered by a status change; if that previous status
 // was already Done, the incident was already resolved and is skipped.
-export const buildMemory = async (issueRef, { postComment = false, fromStatusId = null } = {}) => {
+// force: summarize again even if this incident is already in memory.
+export const buildMemory = async (issueRef, { postComment = false, fromStatusId = null, force = false } = {}) => {
   const issue = await getIssueWithChangelog(issueRef, ISSUE_FIELDS);
   const typeName = issue.fields?.issuetype?.name ?? '';
   if (!isIncidentType(typeName)) return { saved: false, reason: `type "${typeName}" is not an incident` };
   if (!isResolvedIssue(issue.fields)) return { saved: false, reason: 'not resolved' };
   if (fromStatusId && (await getStatusCategoryKey(fromStatusId)) === 'done') {
     return { saved: false, reason: 'moved between two Done statuses' };
+  }
+  // Already remembered (for example reopened and resolved again): skip the paid LLM call.
+  if (!force && (await getIncidentSummary(issue.key))) {
+    return { saved: false, reason: 'already in memory' };
   }
 
   issue.descriptionText = adfToText(issue.fields?.description).trim();
@@ -70,12 +76,18 @@ export const buildMemory = async (issueRef, { postComment = false, fromStatusId 
 
   let summary;
   let source = 'llm';
-  try {
-    summary = await summarizeIncident({ issue, comments });
-  } catch (err) {
-    console.error(`LLM summary failed for ${issue.key}, using heuristic`, err?.message, err?.context?.responseText);
+  if (!isLlmEnabled()) {
+    // LLM switched off for this environment: no paid call.
     summary = heuristicSummary({ issue, comments });
     source = 'heuristic';
+  } else {
+    try {
+      summary = await summarizeIncident({ issue, comments });
+    } catch (err) {
+      console.error(`LLM summary failed for ${issue.key}, using heuristic`, err?.message, err?.context?.responseText);
+      summary = heuristicSummary({ issue, comments });
+      source = 'heuristic';
+    }
   }
 
   const record = buildRecord({ issue, summary, fixedBy: findResolver(issue), source });

@@ -6,6 +6,8 @@ import { enqueueJobs } from '../queue/jobs';
 
 const resolver = new Resolver();
 
+const REFRESH_COOLDOWN_MS = 2 * 60 * 1000;
+
 const PANEL_FIELDS = ['summary', 'description', 'issuetype', 'created', 'resolution', 'status'];
 
 const issueRefFromContext = (context) => context?.extension?.issue?.key ?? context?.extension?.issue?.id ?? null;
@@ -50,6 +52,10 @@ resolver.define('getPanel', async ({ context }) => {
 resolver.define('refreshAnalysis', async ({ context }) => {
   const incident = await loadIssue(context);
   if (!isIncidentType(incident.typeName)) return { error: 'Not an incident' };
+  // Each refresh can be a paid LLM call, so reuse a result that is only minutes old.
+  const cached = await getCachedAnalysis(incident.key);
+  const ageMs = cached?.computedAt ? Date.now() - Date.parse(cached.computedAt) : Infinity;
+  if (ageMs < REFRESH_COOLDOWN_MS) return { queued: false, recent: true };
   await enqueueJobs([{ type: 'analyze', issueRef: incident.key }]);
   return { queued: true };
 });

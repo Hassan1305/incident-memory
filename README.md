@@ -77,7 +77,7 @@ flowchart LR
 
 Key design choices:
 
-- **Matching** loads up to 500 recent memories, picks the top 15 by keyword overlap (keywords count double), then asks Claude to rerank by symptom, system and likely cause. Up to 3 matches with confidence 0.6 or higher are shown. If the LLM fails, the top keyword matches are used.
+- **Matching** loads up to 500 recent memories, picks the top 8 by keyword overlap (keywords count double), then asks Claude to rerank by symptom, system and likely cause. Up to 3 matches with confidence 0.6 or higher are shown. If the LLM fails, the top keyword matches are used.
 - **Slow work runs in the background.** UI functions are limited to 25 seconds, so summaries, panel refreshes and the backfill run on an async events queue (consumer timeout 600 s, at most 2 LLM calls at once). Matching results are cached per incident, so opening the panel never triggers an AI call.
 - **"Resolved" means** a resolution is set **or** the status moves to a Done category. Free Jira Service Management templates often close tickets without a resolution. Moves between two Done statuses are skipped.
 - **"What changed"** lists Jira Service Management change tickets (`[System] Change` or `Change`) by their Change start date, plus Jira releases released in the window (day precision). Changes are labelled as candidates, not proven causes.

@@ -1,9 +1,9 @@
 import { chat } from '@forge/llm';
+import { llmModel } from './llmConfig';
 
-// Forge-hosted Claude model. See the Forge LLMs models page for IDs and retirement dates.
-export const SUMMARY_MODEL = 'claude-sonnet-4-6';
-
-const MAX_INPUT_CHARS = 12000;
+// Model is set in llmConfig.js (Forge environment variable LLM_MODEL).
+// Keep the ticket text short: input tokens are most of the LLM cost.
+const MAX_INPUT_CHARS = 6000;
 
 const SYSTEM_PROMPT = `You summarize resolved IT incidents into a reusable memory record.
 Return ONLY a JSON object, no prose, with exactly these keys:
@@ -54,7 +54,7 @@ export const heuristicSummary = ({ issue, comments }) => {
 
 export const summarizeIncident = async ({ issue, comments }) => {
   const response = await chat({
-    model: SUMMARY_MODEL,
+    model: llmModel(),
     max_completion_tokens: 800,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
