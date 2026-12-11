@@ -15,7 +15,7 @@ const LLM_CONCURRENCY = { key: 'llm', limit: 2 }; // keep well under the LLM rat
 
 export const BACKFILL_STATUS_KEY = 'backfill-status';
 const BACKFILL_DAYS = 365;
-const BACKFILL_MAX = 300;
+const BACKFILL_MAX = 50; // each backfilled incident is one paid LLM summary
 
 // jobs: [{ type, ... }]. Optional delayInSeconds per job.
 export const enqueueJobs = async (jobs) => {

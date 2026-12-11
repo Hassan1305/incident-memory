@@ -1,8 +1,8 @@
 import { chat } from '@forge/llm';
 import { listRecentIncidentSummaries } from './memoryStore';
-import { SUMMARY_MODEL } from './summarize';
+import { isLlmEnabled, llmModel } from './llmConfig';
 
-const MAX_CANDIDATES = 15;
+const MAX_CANDIDATES = 8; // fewer candidates = smaller rerank prompt
 const MAX_MATCHES = 3;
 const MIN_CONFIDENCE = 0.6; // 0.5 let unrelated incidents through in testing
 
@@ -87,7 +87,7 @@ const rerankWithLlm = async (incident, candidates) => {
   ].join('\n');
 
   const response = await chat({
-    model: SUMMARY_MODEL,
+    model: llmModel(),
     max_completion_tokens: 600,
     messages: [
       { role: 'system', content: RERANK_PROMPT },
@@ -108,6 +108,16 @@ export const findSimilarIncidents = async (incident) => {
   const records = await listRecentIncidentSummaries();
   const candidates = preselectCandidates(incident, records);
   if (candidates.length === 0) return { matches: [], method: 'none', searched: records.length };
+
+  // Skip the paid LLM rerank when it is switched off, or when there is only one
+  // candidate (nothing to rank). The keyword matches are used instead.
+  if (!isLlmEnabled() || candidates.length === 1) {
+    return {
+      matches: candidates.slice(0, MAX_MATCHES).map((record) => ({ record, confidence: null, reason: 'Shares key terms.' })),
+      method: 'lexical',
+      searched: records.length,
+    };
+  }
 
   try {
     const matches = await rerankWithLlm(incident, candidates);

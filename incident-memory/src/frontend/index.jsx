@@ -158,6 +158,11 @@ const App = () => {
         setError(res.error);
         return;
       }
+      if (res?.recent) {
+        // Analyzed in the last couple of minutes; show that result instead of re-running.
+        setData(await invoke('getPanel'));
+        return;
+      }
       for (let i = 0; i < 30; i += 1) {
         await new Promise((r) => setTimeout(r, 4000));
         const next = await invoke('getPanel');
