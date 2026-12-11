@@ -179,6 +179,13 @@ permissions:
     - read:object:jira
     - delete:object:jira
 app:
+  rovo:
+    tag: incmem
+    description: Finds similar past incidents, their fixes, and recent changes for Jira Service Management
+    keywords:
+      - incidents
+      - postmortem
+      - changes
   runtime:
     name: nodejs24.x
     memoryMB: 256

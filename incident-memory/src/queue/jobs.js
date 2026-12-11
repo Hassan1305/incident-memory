@@ -34,7 +34,9 @@ export const getBackfillStatus = async () => (await kvs.get(BACKFILL_STATUS_KEY)
 
 // Find resolved incidents from the last year that are not in memory yet and
 // queue a summarize job for each.
-const runBackfillScan = async (trigger) => {
+// resummarize: also redo memories saved with the heuristic summary (LLM was off
+// or failed), so they get a proper LLM summary once the LLM is on.
+const runBackfillScan = async (trigger, { resummarize = false } = {}) => {
   const typeNames = await getIncidentTypeNames();
   if (typeNames.length === 0) {
     await kvs.set(BACKFILL_STATUS_KEY, {
@@ -54,21 +56,31 @@ const runBackfillScan = async (trigger) => {
   const issues = await searchJqlAll(jql, ['summary'], BACKFILL_MAX);
 
   const missing = [];
+  const redo = [];
   for (const i of issues) {
-    if (!(await getIncidentSummary(i.key))) missing.push(i.key);
+    const existing = await getIncidentSummary(i.key);
+    if (!existing) missing.push(i.key);
+    else if (resummarize && existing.source === 'heuristic') redo.push(i.key);
   }
-  await enqueueJobs(missing.map((key) => ({ type: 'summarize', issueRef: key, postComment: false, backfill: true })));
+  await enqueueJobs([
+    ...missing.map((key) => ({ type: 'summarize', issueRef: key, postComment: false, backfill: true })),
+    ...redo.map((key) => ({ type: 'summarize', issueRef: key, postComment: false, backfill: true, force: true })),
+  ]);
+  const queued = missing.length + redo.length;
   await kvs.set(BACKFILL_STATUS_KEY, {
-    state: missing.length ? 'running' : 'done',
+    state: queued ? 'running' : 'done',
     trigger,
+    resummarize,
     startedAt: new Date().toISOString(),
     found: issues.length,
     alreadySaved: issues.length - missing.length,
-    queued: missing.length,
+    queued,
+    resummarized: redo.length,
     // Kept so the admin page can tell when every queued incident is saved.
     queuedKeys: missing,
+    redoKeys: redo,
   });
-  console.log(`backfill scan: found=${issues.length} queued=${missing.length}`);
+  console.log(`backfill scan: found=${issues.length} queued=${missing.length} resummarize=${redo.length}`);
 };
 
 const loadIncident = async (issueRef) => {
@@ -89,6 +101,7 @@ export const handleJob = async (event) => {
       const result = await buildMemory(job.issueRef, {
         postComment: Boolean(job.postComment),
         fromStatusId: job.fromStatusId ?? null,
+        force: Boolean(job.force),
       });
       if (!result.saved) console.log(`summarize skipped ${job.issueRef}: ${result.reason}`);
       return;
@@ -100,7 +113,7 @@ export const handleJob = async (event) => {
       return;
     }
     case 'scan':
-      await runBackfillScan(job.trigger ?? 'manual');
+      await runBackfillScan(job.trigger ?? 'manual', { resummarize: Boolean(job.resummarize) });
       return;
     default:
       console.warn('unknown job type', job.type);

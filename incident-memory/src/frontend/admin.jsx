@@ -30,13 +30,17 @@ const Admin = () => {
     load();
   }, []);
 
-  const startBackfill = async () => {
+  const startBackfill = async (resummarize = false) => {
     setBusy(true);
     setMessage(null);
     try {
       const before = status?.backfill?.startedAt ?? null;
-      await invoke('startBackfill');
-      setMessage('Backfill started. Past resolved incidents are summarized in the background.');
+      await invoke('startBackfill', { resummarize });
+      setMessage(
+        resummarize
+          ? 'Re-summarize started. Basic summaries are rebuilt with the LLM in the background.'
+          : 'Backfill started. Past resolved incidents are summarized in the background.'
+      );
       // Poll for up to ~2 minutes until the new run (and its summaries) show up.
       for (let i = 0; i < 24; i += 1) {
         await new Promise((r) => setTimeout(r, 5000));
@@ -112,7 +116,7 @@ const Admin = () => {
       <Stack space="space.100">
         <Heading size="small">Learn from past incidents</Heading>
         <Text>
-          Summarizes incidents resolved in the last 365 days (up to 300) that are not in memory yet. This runs
+          Summarizes incidents resolved in the last 365 days (up to 50) that are not in memory yet. This runs
           automatically once after install. Existing tickets are not commented on.
         </Text>
         <Inline space="space.100" alignBlock="center">
@@ -125,14 +129,26 @@ const Admin = () => {
         {b.found != null ? (
           <Text>
             {`Found ${b.found} resolved incidents, ${b.alreadySaved ?? 0} already saved, ${b.queued} queued for summary` +
+              (b.resummarized ? ` (${b.resummarized} re-summarized)` : '') +
               (b.remaining ? `, ${b.remaining} still in progress.` : '.')}
           </Text>
         ) : null}
         {b.note ? <Text>{b.note}</Text> : null}
+        {status.heuristicCount ? (
+          <Text>
+            {`${status.heuristicCount} memories use a basic summary (saved while the LLM was off or failed).` +
+              (status.llmEnabled ? '' : ' Turn the LLM on to improve them.')}
+          </Text>
+        ) : null}
         <Inline space="space.100">
-          <LoadingButton appearance="primary" isLoading={busy} onClick={startBackfill}>
+          <LoadingButton appearance="primary" isLoading={busy} onClick={() => startBackfill(false)}>
             Run backfill now
           </LoadingButton>
+          {status.heuristicCount && status.llmEnabled ? (
+            <LoadingButton appearance="default" isLoading={busy} onClick={() => startBackfill(true)}>
+              {`Re-summarize ${status.heuristicCount} basic summaries`}
+            </LoadingButton>
+          ) : null}
           <LoadingButton appearance="subtle" isLoading={false} onClick={load}>
             Refresh status
           </LoadingButton>
