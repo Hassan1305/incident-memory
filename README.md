@@ -38,7 +38,7 @@ During an incident, teams waste time repeating fixes that already failed last ti
 | Prize | How Incident Memory uses it |
 |---|---|
 | **Best Agents** | `rovo:agent` "Incident Memory" with four reusable `action` modules (all `GET`): `find-similar-incidents`, `get-incident-memory`, `get-recent-changes`, `list-recent-incidents`. |
-| **Best app with Atlassian MCP** | `rovo:mcp` module "Incident Memory MCP" exposes the same four actions as MCP tools. Verified from a Rovo Studio custom agent. |
+| **Best app with Atlassian MCP** | `rovo:mcp` module "Incident Memory MCP" exposes the same four actions as MCP tools. Verified from a Rovo Studio custom agent. An open-source [`skills/incident-memory/SKILL.md`](skills/incident-memory/SKILL.md) (Agent Skills format) teaches third-party agents when and how to use the tools. |
 | **Best Teamwork Graph integration** | `graph:connector` "Incident Memory" writes each memory as an `atlassian:document`, linked to its Jira incident, and backfills on connect. |
 | **Runs on Atlassian** | No egress. Data is stored in Forge hosted storage and AI runs on Forge LLM (Atlassian-hosted Claude). The CLI reports the app as eligible. |
 
