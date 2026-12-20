@@ -6,6 +6,7 @@ import api, { route } from '@forge/api';
 
 const MAX_PROJECTS = 50;
 const MAX_VERSIONS_PER_PROJECT = 20;
+const PARALLEL = 8; // project version lookups in flight at once
 
 const dayString = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -22,16 +23,26 @@ export const findReleases = async (fromMs, toMs) => {
   const toDay = dayString(toMs);
 
   const projects = await getJson(route`/rest/api/3/project/search?maxResults=${MAX_PROJECTS}&orderBy=lastIssueUpdatedTime`);
+  const list = projects.values ?? [];
+  // Look up versions a few projects at a time; sequential calls were slow on
+  // sites with many projects.
+  const perProject = [];
+  for (let i = 0; i < list.length; i += PARALLEL) {
+    const batch = list.slice(i, i + PARALLEL);
+    perProject.push(
+      ...(await Promise.all(
+        batch.map((p) =>
+          getJson(route`/rest/api/3/project/${p.id}/version?status=released&orderBy=-releaseDate&maxResults=${MAX_VERSIONS_PER_PROJECT}`)
+            .then((versions) => ({ p, versions }))
+            .catch(() => null) // project not readable by the app; skip it
+        )
+      ))
+    );
+  }
   const results = [];
-  for (const p of projects.values ?? []) {
-    let versions;
-    try {
-      versions = await getJson(
-        route`/rest/api/3/project/${p.id}/version?status=released&orderBy=-releaseDate&maxResults=${MAX_VERSIONS_PER_PROJECT}`
-      );
-    } catch {
-      continue; // project not readable by the app; skip it
-    }
+  for (const entry of perProject) {
+    if (!entry) continue;
+    const { p, versions } = entry;
     for (const v of versions.values ?? []) {
       if (!v.releaseDate || v.releaseDate < fromDay || v.releaseDate > toDay) continue;
       // Place the release inside the window so it sorts sensibly; the UI shows the day, not hours.
@@ -39,6 +50,8 @@ export const findReleases = async (fromMs, toMs) => {
       results.push({
         source: 'jira-release',
         key: p.key,
+        // Link to the release page, not the project.
+        path: `/projects/${p.key}/versions/${v.id}`,
         title: `Release ${v.name}${v.description ? `: ${v.description}` : ''}`,
         at,
         atLabel: 'release day',

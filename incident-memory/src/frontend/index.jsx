@@ -91,7 +91,7 @@ const ChangesSection = ({ analysis }) => (
     ) : (
       analysis.changes.map((c) => (
         <Inline key={`${c.source}-${c.key}-${c.title}`} space="space.100" alignBlock="center" shouldWrap>
-          <Link href={browse(c.key)}>{c.key}</Link>
+          <Link href={c.path ?? browse(c.key)}>{c.key}</Link>
           <Text>{c.title}</Text>
           <Lozenge appearance="inprogress">
             {c.dateOnly ? `released ${c.releaseDate}` : hoursLabel(c.hoursBefore)}

@@ -109,9 +109,9 @@ export const findSimilarIncidents = async (incident) => {
   const candidates = preselectCandidates(incident, records);
   if (candidates.length === 0) return { matches: [], method: 'none', searched: records.length };
 
-  // Skip the paid LLM rerank when it is switched off, or when there is only one
-  // candidate (nothing to rank). The keyword matches are used instead.
-  if (!isLlmEnabled() || candidates.length === 1) {
+  // Skip the paid LLM rerank only when it is switched off. A single candidate is
+  // still reranked: the LLM drops it if it only shares generic words.
+  if (!isLlmEnabled()) {
     return {
       matches: candidates.slice(0, MAX_MATCHES).map((record) => ({ record, confidence: null, reason: 'Shares key terms.' })),
       method: 'lexical',

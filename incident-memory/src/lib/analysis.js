@@ -49,6 +49,7 @@ export const analyzeIncident = async (incident) => {
       status: c.status,
       owner: c.who,
       source: c.source,
+      path: c.path ?? null,
     })),
   };
   await kvs.set(cacheKey(incident.key), analysis);

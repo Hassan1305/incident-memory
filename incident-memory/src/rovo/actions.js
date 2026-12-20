@@ -3,6 +3,11 @@ import { findSimilarIncidents } from '../lib/match';
 import { getIncidentSummary, listRecentIncidentSummaries } from '../lib/memoryStore';
 import { findRecentChanges, CHANGE_WINDOW_HOURS } from '../lib/changes';
 
+// Access model: Forge documents api.asUser() only for UI Kit modules, so these
+// action handlers read Jira as the app. Anyone who can use Rovo on the site can
+// read incident memories (symptom, fix, fixer). Install only where incident
+// knowledge may be shared with all Rovo users; see README "Data and access".
+//
 // Rovo action handlers. Inputs are extracted by the LLM, so treat them as hints:
 // validate, trim, and prefer the page context (the issue being viewed) when present.
 

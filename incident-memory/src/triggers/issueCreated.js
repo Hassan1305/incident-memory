@@ -31,7 +31,7 @@ const whenLabel = (c) => (c.dateOnly ? `released ${c.releaseDate}` : `${hoursLab
 const changeItem = (c, baseUrl) => {
   const details = [c.type, c.risk ? `${c.risk} risk` : null, c.status, c.owner].filter(Boolean).join(', ');
   return adf.paragraph(
-    keyLink(c.key, baseUrl),
+    c.path && baseUrl ? adf.link(c.key, `${baseUrl}${c.path}`) : keyLink(c.key, baseUrl),
     adf.text(`: ${c.title} (${whenLabel(c)}${details ? `; ${details}` : ''})`)
   );
 };

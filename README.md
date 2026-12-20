@@ -22,7 +22,7 @@ During an incident, teams waste time repeating fixes that already failed last ti
 | An incident is created | Within seconds the app comments with up to 3 similar past incidents (with a match score and why they are similar), what was tried and failed, the root cause, the fix, who fixed it, and change tickets or Jira releases from the 24 hours before. |
 | You work the incident | Write what you try in comments, as usual. |
 | The incident is resolved | AI reads the description and comments and saves a short memory: symptom, failed attempts, root cause, fix, fixer. It posts the summary on the ticket. |
-| The app is installed | It learns from incidents resolved in the last 365 days (up to 300), so it is useful on day one. |
+| The app is installed | It learns from incidents resolved in the last 365 days (up to 50), so it is useful on day one. |
 
 ### Where it shows up
 
@@ -119,6 +119,7 @@ Requires Node.js 22.23.4+ or 24.22.1+ and the Forge CLI (`npm install -g @forge/
 ```bash
 cd incident-memory
 npm install
+npm test
 forge lint
 forge deploy -e development --non-interactive
 forge install -e development --site <your-site>.atlassian.net -p Jira --non-interactive
@@ -142,7 +143,15 @@ incident-memory/
   src/lib/changes/                 Change tickets and Jira releases
   src/lib/memoryStore.js           Forge custom entity storage
   src/lib/graphConnector.js        Teamwork Graph connector
+  test/                            Unit tests (npm test, Node's built-in runner)
 ```
+
+## Data and access
+
+- The issue panel and comments only appear on Jira Service Management projects, and only incident issue types get a memory or a comment.
+- Comments and the issue panel are visible to whoever can see the incident.
+- The Rovo agent and MCP tools read Jira as the app (Forge documents `asUser()` for UI Kit modules only). Anyone who can use Rovo on the site can ask for incident memories (symptom, failed attempts, root cause, fix, fixer). Install it where incident knowledge may be shared with everyone who uses Rovo.
+- With `LLM_ENABLED=false` (Forge variable), no AI calls are made: summaries use a basic heuristic and matching uses keywords only. The admin page can re-summarize those memories once the AI is back on.
 
 ## Teamwork Graph connector documentation
 

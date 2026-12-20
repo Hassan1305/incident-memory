@@ -55,7 +55,7 @@ User: "Checkout is throwing 500s and customers cannot pay. Seen this before? ITO
 
 Answer shape:
 
-- **Best match:** ITO-9648 "Checkout API timeouts and 500s during flash sale" (57% match)
+- **Best match:** ITO-9648 "Checkout API timeouts and 500s during flash sale" (78% match)
 - **Tried and failed:** restarted the checkout service; added a read replica
 - **Root cause:** database connection pool too small for the traffic
 - **Fix:** raised the pool maximum and added an alert. Fixed by the engineer named in the result.
