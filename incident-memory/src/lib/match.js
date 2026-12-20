@@ -1,6 +1,6 @@
-import { chat } from '@forge/llm';
+import { budgetedChat, canUseLlm } from './llmBudget';
 import { listRecentIncidentSummaries } from './memoryStore';
-import { isLlmEnabled, llmModel } from './llmConfig';
+import { llmModel } from './llmConfig';
 
 const MAX_CANDIDATES = 8; // fewer candidates = smaller rerank prompt
 const MAX_MATCHES = 3;
@@ -86,14 +86,17 @@ const rerankWithLlm = async (incident, candidates) => {
     ...candidates.map((c, i) => `--- #${i + 1}\n${describeCandidate(c)}`),
   ].join('\n');
 
-  const response = await chat({
-    model: llmModel(),
-    max_completion_tokens: 600,
-    messages: [
-      { role: 'system', content: RERANK_PROMPT },
-      { role: 'user', content: user },
-    ],
-  });
+  const response = await budgetedChat(
+    {
+      model: llmModel(),
+      max_completion_tokens: 600,
+      messages: [
+        { role: 'system', content: RERANK_PROMPT },
+        { role: 'user', content: user },
+      ],
+    },
+    { issueKey: incident.key || undefined }
+  );
   const parsed = parseJsonObject(messageText(response?.choices?.[0]?.message));
   const byKey = new Map(candidates.map((c) => [c.issueKey, c]));
   return (parsed.matches ?? [])
@@ -109,9 +112,9 @@ export const findSimilarIncidents = async (incident) => {
   const candidates = preselectCandidates(incident, records);
   if (candidates.length === 0) return { matches: [], method: 'none', searched: records.length };
 
-  // Skip the paid LLM rerank only when it is switched off. A single candidate is
-  // still reranked: the LLM drops it if it only shares generic words.
-  if (!isLlmEnabled()) {
+  // Skip the paid LLM rerank only when it is switched off or over budget. A single
+  // candidate is still reranked: the LLM drops it if it only shares generic words.
+  if (!(await canUseLlm())) {
     return {
       matches: candidates.slice(0, MAX_MATCHES).map((record) => ({ record, confidence: null, reason: 'Shares key terms.' })),
       method: 'lexical',

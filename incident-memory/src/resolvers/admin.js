@@ -4,19 +4,33 @@ import { listRecentIncidentSummaries } from '../lib/memoryStore';
 import { getConnectionId } from '../lib/graphConnector';
 import { getIncidentTypeNames, getChangeTypeNames } from '../lib/jira';
 import { isLlmEnabled } from '../lib/llmConfig';
+import {
+  canUseLlm,
+  getMonthSpend,
+  alertThresholdUsd,
+  stopThresholdUsd,
+  addAlertRecipient,
+  getAlertRecipients,
+  sendSpendEmail,
+} from '../lib/llmBudget';
 
 // A re-summarize that keeps failing would never finish; stop showing it as running.
 const RUN_TIMEOUT_MS = 30 * 60 * 1000;
 
 const resolver = new Resolver();
 
-resolver.define('getAdminStatus', async () => {
-  const [status, records, connectionId, incidentTypes, changeTypes] = await Promise.all([
+resolver.define('getAdminStatus', async ({ context }) => {
+  // Only admins can open this page; whoever does gets the AI spend alert emails.
+  await addAlertRecipient(context?.accountId);
+  const [status, records, connectionId, incidentTypes, changeTypes, spend, llmAllowed, recipients] = await Promise.all([
     getBackfillStatus(),
     listRecentIncidentSummaries(1000),
     getConnectionId(),
     getIncidentTypeNames().catch(() => []),
     getChangeTypeNames().catch(() => []),
+    getMonthSpend(),
+    canUseLlm(),
+    getAlertRecipients(),
   ]);
   // A run is done once every queued incident has a saved memory.
   const byKey = new Map(records.map((r) => [r.issueKey, r]));
@@ -35,7 +49,16 @@ resolver.define('getAdminStatus', async () => {
     latest: records.slice(0, 5).map((r) => ({ issueKey: r.issueKey, title: r.title, resolvedAt: r.resolvedAt })),
     graphConnected: Boolean(connectionId),
     heuristicCount: records.filter((r) => r.source === 'heuristic').length,
-    llmEnabled: isLlmEnabled(),
+    llmEnabled: llmAllowed,
+    spend: {
+      usd: Math.round(spend.usd * 10000) / 10000,
+      calls: spend.calls,
+      alertUsd: alertThresholdUsd(),
+      stopUsd: stopThresholdUsd(),
+      switchedOn: isLlmEnabled(),
+      stopped: isLlmEnabled() && !llmAllowed,
+      recipients: recipients.length,
+    },
     // What this site has, so admins know what will work.
     setup: { incidentTypes, changeTypes },
   };
@@ -44,9 +67,29 @@ resolver.define('getAdminStatus', async () => {
 resolver.define('startBackfill', async ({ payload }) => {
   const resummarize = Boolean(payload?.resummarize);
   // Re-summarizing without the LLM would only rebuild the same heuristic summary.
-  if (resummarize && !isLlmEnabled()) throw new Error('The LLM is turned off, so summaries cannot be improved yet.');
+  if (resummarize && !(await canUseLlm())) {
+    throw new Error("AI is turned off or over this month's budget, so summaries cannot be improved yet.");
+  }
   await enqueueJobs([{ type: 'scan', trigger: resummarize ? 'manual-resummarize' : 'manual', resummarize }]);
   return { queued: true };
+});
+
+// Sends a sample spend alert to the admins on file, so they know the email arrives.
+resolver.define('sendTestAlert', async ({ context }) => {
+  await addAlertRecipient(context?.accountId);
+  const [latest] = await listRecentIncidentSummaries(1);
+  if (!latest) {
+    return { sent: false, reason: 'Jira sends the email about an issue, so the app needs at least one incident in memory first.' };
+  }
+  const spend = await getMonthSpend();
+  const result = await sendSpendEmail({
+    issueKey: latest.issueKey,
+    subject: 'Incident Memory: test of the AI spend alert',
+    text:
+      `This is a test. Real alerts arrive at $${alertThresholdUsd()} and $${stopThresholdUsd()} of Forge LLM spend in a month. ` +
+      `Spend so far this month: $${spend.usd.toFixed(2)}.`,
+  });
+  return result.sent ? { sent: true, issueKey: latest.issueKey } : result;
 });
 
 export const adminHandler = resolver.getDefinitions();

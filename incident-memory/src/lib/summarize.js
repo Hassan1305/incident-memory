@@ -1,4 +1,4 @@
-import { chat } from '@forge/llm';
+import { budgetedChat } from './llmBudget';
 import { llmModel } from './llmConfig';
 
 // Model is set in llmConfig.js (Forge environment variable LLM_MODEL).
@@ -53,14 +53,17 @@ export const heuristicSummary = ({ issue, comments }) => {
 };
 
 export const summarizeIncident = async ({ issue, comments }) => {
-  const response = await chat({
-    model: llmModel(),
-    max_completion_tokens: 800,
-    messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: buildTicketText({ issue, comments }) },
-    ],
-  });
+  const response = await budgetedChat(
+    {
+      model: llmModel(),
+      max_completion_tokens: 800,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: buildTicketText({ issue, comments }) },
+      ],
+    },
+    { issueKey: issue.key }
+  );
   const raw = messageText(response?.choices?.[0]?.message);
   return parseJsonObject(raw);
 };

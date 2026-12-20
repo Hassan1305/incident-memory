@@ -58,8 +58,22 @@ const Admin = () => {
     }
   };
 
+  const sendTestAlert = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await invoke('sendTestAlert');
+      setMessage(res.sent ? `Test alert sent by Jira email, about ${res.issueKey}.` : res.reason);
+    } catch (e) {
+      setMessage(e?.message ?? 'Could not send the test alert.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!status) return <Spinner label="Loading" />;
   const b = status.backfill ?? {};
+  const s = status.spend ?? {};
 
   return (
     <Stack space="space.200">
@@ -77,6 +91,33 @@ const Admin = () => {
           {status.graphConnected ? 'Connected' : 'Not connected'}
         </Lozenge>
       </Inline>
+
+      <Stack space="space.100">
+        <Heading size="small">AI spend this month</Heading>
+        {s.stopped ? (
+          <SectionMessage appearance="error">
+            <Text>{`AI is paused: spend reached the $${s.stopUsd} limit. It resumes next month. The app keeps working with basic summaries and keyword matching.`}</Text>
+          </SectionMessage>
+        ) : s.usd >= s.alertUsd ? (
+          <SectionMessage appearance="warning">
+            <Text>{`Spend passed the $${s.alertUsd} alert. AI stops automatically at $${s.stopUsd}.`}</Text>
+          </SectionMessage>
+        ) : null}
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance={s.stopped ? 'removed' : s.switchedOn ? 'success' : 'default'}>
+            {s.stopped ? 'Paused' : s.switchedOn ? 'AI on' : 'AI off'}
+          </Lozenge>
+          <Text>{`About $${(s.usd ?? 0).toFixed(2)} of Forge LLM (${s.calls ?? 0} calls). Email alert at $${s.alertUsd}, AI stops at $${s.stopUsd}.`}</Text>
+        </Inline>
+        <Text>
+          {`Alerts are emailed by Jira to the ${s.recipients ?? 0} admin(s) who opened this page. Limits are Forge variables LLM_ALERT_USD and LLM_STOP_USD.`}
+        </Text>
+        <Inline space="space.100">
+          <LoadingButton appearance="subtle" isLoading={busy} onClick={sendTestAlert}>
+            Send test alert
+          </LoadingButton>
+        </Inline>
+      </Stack>
 
       <Stack space="space.100">
         <Heading size="small">Setup check</Heading>

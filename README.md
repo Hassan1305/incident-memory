@@ -151,6 +151,7 @@ incident-memory/
 - The issue panel and comments only appear on Jira Service Management projects, and only incident issue types get a memory or a comment.
 - Comments and the issue panel are visible to whoever can see the incident.
 - The Rovo agent and MCP tools read Jira as the app (Forge documents `asUser()` for UI Kit modules only). Anyone who can use Rovo on the site can ask for incident memories (symptom, failed attempts, root cause, fix, fixer). Install it where incident knowledge may be shared with everyone who uses Rovo.
+- AI spend guard: the app prices the tokens each Forge LLM call reports. At $1 in a calendar month (Forge variable `LLM_ALERT_USD`) Jira emails the admins who opened the admin page; at $5 (`LLM_STOP_USD`) it emails again and stops AI calls until next month. The admin page shows the month's spend and has a "Send test alert" button. Jira only sends the email if outgoing mail is on for the site.
 - With `LLM_ENABLED=false` (Forge variable), no AI calls are made: summaries use a basic heuristic and matching uses keywords only. The admin page can re-summarize those memories once the AI is back on.
 
 ## Teamwork Graph connector documentation

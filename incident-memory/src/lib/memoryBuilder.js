@@ -10,7 +10,7 @@ import {
 } from './jira';
 import { summarizeIncident, heuristicSummary } from './summarize';
 import { buildRecord, saveIncidentSummary, getIncidentSummary } from './memoryStore';
-import { isLlmEnabled } from './llmConfig';
+import { canUseLlm } from './llmBudget';
 import { pushRecords } from './graphConnector';
 
 const ISSUE_FIELDS = [
@@ -76,8 +76,8 @@ export const buildMemory = async (issueRef, { postComment = false, fromStatusId 
 
   let summary;
   let source = 'llm';
-  if (!isLlmEnabled()) {
-    // LLM switched off for this environment: no paid call.
+  if (!(await canUseLlm())) {
+    // LLM switched off for this environment, or over this month's budget: no paid call.
     summary = heuristicSummary({ issue, comments });
     source = 'heuristic';
   } else {

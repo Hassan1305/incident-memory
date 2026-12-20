@@ -105,3 +105,12 @@ test('buildRecord uses the Done date when there is no resolution date', () => {
   assert.deepEqual(r.failedAttempts, ['a']);
   assert.equal(r.projectKey, 'ITO');
 });
+
+test('priceUsd uses the Forge LLM price table', async () => {
+  const { priceUsd } = await import('../src/lib/llmBudget.js');
+  assert.equal(priceUsd('claude-haiku-4-5-20251001', 1_000_000, 0), 1);
+  assert.equal(priceUsd('claude-haiku-4-5-20251001', 0, 1_000_000), 5);
+  assert.equal(priceUsd('claude-sonnet-4-6', 1_000_000, 1_000_000), 18);
+  // Unknown models are priced high so the budget errs on the safe side.
+  assert.ok(priceUsd('some-new-model', 1_000_000, 0) >= 3);
+});
