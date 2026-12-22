@@ -8,7 +8,7 @@ Time needed: about 10 minutes. Steps 1 to 5 work on a brand-new free Jira site. 
 2. Choose your site and **Jira**, review the permissions, and install.
 3. About a minute after install, the app scans your site for incidents resolved in the last 365 days and remembers them. On an empty site there is nothing to scan; that's fine.
 
-Check: **Jira settings (gear icon) > Apps > Incident Memory**. The **Setup check** tells you what your site has.
+Check: **Settings (gear icon) > Marketplace apps > Incident Memory**. The **Setup check** tells you what your site has.
 
 ## 2. Make sure you have an incident project
 
@@ -16,7 +16,8 @@ You need a Jira Service Management project with an **Incident** issue type. Skip
 
 1. In Jira, open **Spaces** in the sidebar and click **+** (Create).
 2. Pick a **Service management** template. **Basic IT service management** is free and works. It adds the `[System] Incident` type.
-3. Any name and key, for example `Ops Test` / `OPS`.
+3. Any name and key, for example `Ops Test` / `OPS`. Pick any team type.
+4. **New sites only:** a brand-new Jira site has no resolutions, and Jira's Resolve dialog requires one. As a Jira admin, go to **Settings (gear icon) > Work items > Resolutions**, type `Done` under Add New Resolution, and click **Add**. Skip this if the list already has entries.
 
 Refresh the admin page: Setup check should now show "Ready. Incident issue types: [System] Incident".
 
@@ -29,7 +30,7 @@ Refresh the admin page: Setup check should now show "Ready. Incident issue types
    - `Restarted the payment service. Errors came back after 5 minutes.`
    - `Added a read replica. No change, the errors are on writes.`
    - `Root cause: DB connection pool max of 20 was too small after the worker count doubled. Fixed by raising the pool to 60.`
-3. Resolve the incident (the **Resolve** transition, or move it to any Done status).
+3. Resolve the incident: change the status with **Resolve**, set Resolution to `Done`, and click **Update**. (Any move to a Done status works. If the Resolution list is empty, see step 2.4.)
 4. Within about 10 seconds the app comments **"Incident Memory saved this incident."** with the symptom, what was tried and failed, root cause, fix, and who fixed it.
 
 Tip: create a second, unrelated incident the same way (for example a login error), so you can see that matching ignores it.
