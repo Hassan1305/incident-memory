@@ -1,15 +1,56 @@
-# Incident Memory
+<p align="center">
+  <img src="docs/images/banner.png" alt="Incident Memory: never fix the same incident twice. A card shows a 95% match with two fixes that failed and the one that worked." width="100%">
+</p>
 
-**Your team never fixes the same incident twice.**
+<h1 align="center">Incident Memory</h1>
+
+<p align="center"><b>Your team never fixes the same incident twice.</b></p>
+
+<p align="center">
+  <a href="https://youtu.be/WZd7DoDP0WQ"><img src="https://img.shields.io/badge/Watch_the_demo-3_min-FF0000?logo=youtube&logoColor=white" alt="Watch the demo, 3 minutes"></a>
+  <a href="https://github.com/Hassan1305/incident-memory/actions/workflows/test.yml"><img src="https://github.com/Hassan1305/incident-memory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/Atlassian-Forge-0C66E4?logo=atlassian&logoColor=white" alt="Built on Atlassian Forge">
+  <img src="https://img.shields.io/badge/Runs_on_Atlassian-eligible-1F845A" alt="Runs on Atlassian eligible">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/WZd7DoDP0WQ">Demo video</a> ·
+  <a href="docs/TESTING_GUIDE.md">Testing guide for judges</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#bonus-prize-features">Bonus prize features</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="TERMS.md">Terms</a>
+</p>
 
 Incident Memory is an Atlassian Forge app for Jira and Jira Service Management. It remembers every resolved incident: what was tried and failed, the root cause, the fix, and who fixed it. When a new incident opens, it shows the matching past incidents and what changed in the 24 hours before things broke.
 
 Built for **Atlassian Codegeist 2026**, category **Apps for Software Teams**.
 
-- Testing guide for judges: [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)
-- Privacy policy and terms: [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md)
+## See it work
 
----
+**A new incident opens. Seconds later, this comment is on the ticket:**
+
+<img src="docs/images/comment.png" alt="Incident Memory comment listing two similar past incidents, what was tried and failed, the root cause, the fix, who fixed it, and a deploy from 3 hours before" width="100%">
+
+<table>
+  <tr>
+    <th width="50%">Ask the Rovo agent</th>
+    <th width="50%">Use the MCP tools from your own agent</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/rovo-agent.png" alt="Rovo agent answering with the best match, the fix and what failed before"></td>
+    <td valign="top"><img src="docs/images/mcp-tools.png" alt="A custom Rovo Studio agent using the Incident Memory MCP tools to explain what changed before an incident"></td>
+  </tr>
+  <tr>
+    <th>Resolve it, and the memory saves itself</th>
+    <th>Admins see setup, AI spend and backfill</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/memory-saved.png" alt="Comment posted after an incident is resolved, with symptom, failed attempts, root cause and fix"></td>
+    <td valign="top"><img src="docs/images/admin.png" alt="Admin page with memories saved, AI spend this month, setup check and backfill status"></td>
+  </tr>
+</table>
 
 ## The problem
 
