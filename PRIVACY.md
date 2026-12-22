@@ -36,6 +36,7 @@ The app is eligible for the Atlassian "Runs on Atlassian" program: it does not s
 
 - The issue panel reads the issue as the viewing user, so it only works for people who can already see that issue in Jira.
 - Comments posted by the app are internal notes on Jira Service Management: agents who can see the issue can read them, customers cannot.
+- The Rovo agent and MCP tools read Jira as the app. Anyone who can use Rovo on the site can ask for incident memories, including incidents they cannot open in Jira.
 - Teamwork Graph documents, if the connector is connected, are visible to users of the same site.
 
 ## Retention and deletion
@@ -43,11 +44,11 @@ The app is eligible for the Atlassian "Runs on Atlassian" program: it does not s
 - Data is kept while the app is installed.
 - Forge deletes hosted storage data after the app is uninstalled, as described in Atlassian's Forge storage documentation.
 - Disconnecting the Teamwork Graph connector removes its data from the graph.
-- To remove a single incident's data, contact us (below).
+- The app has no option yet to delete a single incident's memory. Uninstalling the app removes all of its stored data, as described above.
 
 ## Personal data
 
-The app stores Atlassian account IDs and display names of people who resolved incidents, and account IDs of admins who open the admin page. It does not store emails or other contact details.
+The app stores Atlassian account IDs and display names of people who resolved incidents, display names of the owners of recent change tickets, and account IDs of admins who open the admin page. Comment authors' display names are sent to the Atlassian-hosted AI model with the comment text when a summary is written. It does not store emails or other contact details.
 
 ## Contact
 

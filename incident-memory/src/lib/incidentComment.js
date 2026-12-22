@@ -1,5 +1,10 @@
+import { kvs } from '@forge/kvs';
 import { addComment, getSiteBaseUrl, adf } from './jira';
-import { analyzeIncident } from './analysis';
+import { analyzeIncident, getCachedAnalysis } from './analysis';
+
+// Queue events are delivered at least once and retried when a job throws, so
+// remember which incidents already have their comment.
+const postedKey = (issueKey) => `comment-posted:${issueKey}`;
 
 const keyLink = (key, baseUrl) => (baseUrl && key ? adf.link(key, `${baseUrl}/browse/${key}`) : adf.strong(key ?? ''));
 
@@ -69,8 +74,18 @@ export const buildComment = (analysis, baseUrl) => {
 // Comments on a new incident with similar past incidents and recent changes,
 // and caches the analysis for the issue panel. Runs on the background queue.
 export const analyzeAndComment = async (incident) => {
-  const [analysis, baseUrl] = await Promise.all([analyzeIncident(incident), getSiteBaseUrl()]);
+  if (await kvs.get(postedKey(incident.key))) {
+    console.log(`skip ${incident.key}: already commented`);
+    return;
+  }
+  // On a retry, reuse the saved analysis instead of paying for the AI call again.
+  const cached = await getCachedAnalysis(incident.key);
+  const [analysis, baseUrl] = await Promise.all([cached ?? analyzeIncident(incident), getSiteBaseUrl()]);
   await addComment(incident.key, buildComment(analysis, baseUrl));
+  // The comment is posted: a storage error here must not trigger a retry.
+  await kvs
+    .set(postedKey(incident.key), new Date().toISOString())
+    .catch((err) => console.error(`could not mark ${incident.key} as commented`, err?.message));
   console.log(
     `commented on ${incident.key}: ${analysis.matches.length} matches via ${analysis.matchMethod} (searched ${analysis.searched}) ` +
       analysis.matches.map((m) => `${m.issueKey}:${m.confidence}`).join(',') +

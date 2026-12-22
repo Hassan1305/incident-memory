@@ -39,7 +39,7 @@ Tip: create a second, unrelated incident the same way (for example a login error
 1. Create another **Incident**:
    - Summary: `Checkout payments timing out, database connections maxed out`
    - Description: `About 15% of payments fail. Logs: "could not get connection within 5000ms".`
-2. Within a few seconds the app adds an internal note (customers do not see it) with:
+2. Usually within 10 to 30 seconds the app adds an internal note (customers do not see it) with:
    - the past incident as a match, with a percentage and **why it is similar**,
    - **Tried and failed**: the restart and the read replica (so you don't repeat them),
    - the **fix** and **who fixed it**,

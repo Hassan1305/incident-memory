@@ -92,12 +92,13 @@ export const buildMemory = async (issueRef, { postComment = false, fromStatusId 
 
   const record = buildRecord({ issue, summary, fixedBy: findResolver(issue), source });
   await saveIncidentSummary(record);
-  if (postComment) await addComment(issue.key, confirmationComment(record));
   try {
     await pushRecords([record]);
   } catch (err) {
     console.error(`graph push failed for ${issue.key}`, err?.message);
   }
+  // Last, so a failed comment cannot keep the memory out of Teamwork Graph.
+  if (postComment) await addComment(issue.key, confirmationComment(record));
   console.log(`saved memory for ${issue.key} (source=${source}, failed=${record.failedAttempts.length})`);
   return { saved: true, record };
 };

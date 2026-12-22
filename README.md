@@ -54,7 +54,7 @@ Built for **Atlassian Codegeist 2026**, category **Apps for Software Teams**.
 
 ## The problem
 
-During an incident, teams waste time repeating fixes that already failed last time. The answer is usually somewhere in an old ticket's comments, but nobody finds it at 2 a.m. Existing tools find similar tickets; they don't tell you **what not to try again**, and they don't connect the incident to **what changed just before it started**.
+During an incident, teams waste time repeating fixes that already failed last time. The answer is usually somewhere in an old ticket's comments, but nobody finds it at 2 a.m. Search and AI assistants can find similar tickets. Incident Memory is built around the part that usually gets lost: **what was already tried and failed**. It writes that on the new ticket automatically, next to the fix, who fixed it, and **what changed just before the incident started**.
 
 ## What it does
 
