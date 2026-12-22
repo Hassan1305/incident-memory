@@ -1,6 +1,6 @@
 # Incident Memory: Privacy Policy
 
-Last updated: 7 November 2026
+Last updated: 22 December 2026
 
 Incident Memory is an Atlassian Forge app for Jira and Jira Service Management. This policy explains what data the app processes and where it is kept.
 
@@ -11,7 +11,7 @@ On the Jira site where it is installed, the app reads:
 - Incident issues: key, summary, description, issue type, status, resolution, created and resolved dates, assignee.
 - Comments on incident issues.
 - The issue change log, to find who resolved an incident.
-- Change records (Jira Service Management "[System] Change" issues) in the 24 hours before an incident.
+- Change records (Jira Service Management "[System] Change" issues) and Jira releases in the 24 hours before an incident.
 
 ## What the app stores
 
@@ -22,7 +22,7 @@ For each resolved incident the app stores a short summary in Forge hosted storag
 - The display name and Atlassian account ID of the person who resolved the incident ("fixed by").
 - Created and resolved dates.
 
-It also caches the list of similar incidents and recent changes for each new incident.
+It also caches the list of similar incidents and recent changes for each new incident, and stores the Atlassian account IDs of admins who open the app's admin page, so Jira can email them AI spend alerts.
 
 ## Where data is processed
 
@@ -35,7 +35,7 @@ The app is eligible for the Atlassian "Runs on Atlassian" program: it does not s
 ## Who can see the data
 
 - The issue panel reads the issue as the viewing user, so it only works for people who can already see that issue in Jira.
-- Comments posted by the app are visible to anyone who can see the issue.
+- Comments posted by the app are internal notes on Jira Service Management: agents who can see the issue can read them, customers cannot.
 - Teamwork Graph documents, if the connector is connected, are visible to users of the same site.
 
 ## Retention and deletion
@@ -47,7 +47,7 @@ The app is eligible for the Atlassian "Runs on Atlassian" program: it does not s
 
 ## Personal data
 
-The app stores Atlassian account IDs and display names of people who resolved incidents. It does not store emails or other contact details.
+The app stores Atlassian account IDs and display names of people who resolved incidents, and account IDs of admins who open the admin page. It does not store emails or other contact details.
 
 ## Contact
 

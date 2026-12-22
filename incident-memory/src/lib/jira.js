@@ -151,13 +151,20 @@ export const adfToText = (node) => {
 };
 
 // body is an Atlassian Document Format (ADF) doc.
+// Posts as an internal note: on Jira Service Management a plain comment is
+// public, so customers on the portal would see root causes and staff names.
+export const internalCommentPayload = (body) => ({
+  body,
+  properties: [{ key: 'sd.public.comment', value: { internal: true } }],
+});
+
 export const addComment = async (issueIdOrKey, body) => {
   const res = await api
     .asApp()
     .requestJira(route`/rest/api/3/issue/${issueIdOrKey}/comment`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(internalCommentPayload(body)),
     });
   if (!res.ok) {
     throw new Error(`POST comment on ${issueIdOrKey} failed: ${res.status} ${await res.text()}`);

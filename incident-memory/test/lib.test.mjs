@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tokenize, preselectCandidates } from '../src/lib/match.js';
-import { isIncidentType, isResolvedIssue, resolvedDateOf, isChangeType, adfToText } from '../src/lib/jira.js';
+import { isIncidentType, isResolvedIssue, resolvedDateOf, isChangeType, adfToText, internalCommentPayload } from '../src/lib/jira.js';
 import { heuristicSummary } from '../src/lib/summarize.js';
 import { buildRecord } from '../src/lib/memoryStore.js';
 
@@ -113,4 +113,10 @@ test('priceUsd uses the Forge LLM price table', async () => {
   assert.equal(priceUsd('claude-sonnet-4-6', 1_000_000, 1_000_000), 18);
   // Unknown models are priced high so the budget errs on the safe side.
   assert.ok(priceUsd('some-new-model', 1_000_000, 0) >= 3);
+});
+
+test('app comments are internal notes, not visible to customers', () => {
+  const payload = internalCommentPayload({ type: 'doc' });
+  assert.deepEqual(payload.body, { type: 'doc' });
+  assert.deepEqual(payload.properties, [{ key: 'sd.public.comment', value: { internal: true } }]);
 });

@@ -18,7 +18,7 @@
   <a href="https://youtu.be/WZd7DoDP0WQ">Demo video</a> ·
   <a href="docs/TESTING_GUIDE.md">Testing guide for judges</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#bonus-prize-features">Bonus prize features</a> ·
+  <a href="#platform-features">Platform features</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="TERMS.md">Terms</a>
 </p>
@@ -74,9 +74,9 @@ During an incident, teams waste time repeating fixes that already failed last ti
 - **Teamwork Graph**: each memory is written to the graph as a document, so Rovo Search and other agents can find it.
 - **Admin page** (Jira settings, Apps, Incident Memory): memories saved, setup check, backfill status and a "Run backfill now" button.
 
-## Bonus prize features
+## Platform features
 
-| Prize | How Incident Memory uses it |
+| Feature | How Incident Memory uses it |
 |---|---|
 | **Best Agents** | `rovo:agent` "Incident Memory" with four reusable `action` modules (all `GET`): `find-similar-incidents`, `get-incident-memory`, `get-recent-changes`, `list-recent-incidents`. |
 | **Best app with Atlassian MCP** | `rovo:mcp` module "Incident Memory MCP" exposes the same four actions as MCP tools. Verified from a Rovo Studio custom agent. An open-source [`skills/incident-memory/SKILL.md`](skills/incident-memory/SKILL.md) (Agent Skills format) teaches third-party agents when and how to use the tools. |
@@ -107,7 +107,7 @@ flowchart LR
     RV[Rovo agent + MCP tools]
     TG[(Teamwork Graph)]
   end
-  A --> T1 --> M & CH --> CM
+  A --> T1 --> Q --> M & CH --> CM
   B --> T2 --> Q --> S --> KV
   S --> TG
   D --> Q
@@ -119,9 +119,10 @@ flowchart LR
 Key design choices:
 
 - **Matching** loads up to 500 recent memories, picks the top 8 by keyword overlap (keywords count double), then asks Claude to rerank by symptom, system and likely cause. Up to 3 matches with confidence 0.6 or higher are shown. If the LLM fails, the top keyword matches are used.
-- **Slow work runs in the background.** UI functions are limited to 25 seconds, so summaries, panel refreshes and the backfill run on an async events queue (consumer timeout 600 s, at most 2 LLM calls at once). Matching results are cached per incident, so opening the panel never triggers an AI call.
+- **Slow work runs in the background.** UI functions are limited to 25 seconds, so matching for new incidents, summaries, panel refreshes and the backfill run on an async events queue (consumer timeout 600 s). New incidents have their own slots, so a running backfill never delays them. Rovo and MCP calls answer directly. Matching results are cached per incident, so opening the panel never triggers an AI call.
 - **"Resolved" means** a resolution is set **or** the status moves to a Done category. Free Jira Service Management templates often close tickets without a resolution. Moves between two Done statuses are skipped.
 - **"What changed"** lists Jira Service Management change tickets (`[System] Change` or `Change`) by their Change start date, plus Jira releases released in the window (day precision). Changes are labelled as candidates, not proven causes.
+- **Internal by default:** comments are posted as internal notes, so customers on the help center never see root causes or staff names.
 - **Security:** the issue panel reads the issue as the viewing user, so it only works for people who can see the issue. Rovo action inputs are validated before use.
 
 ## Forge modules
@@ -189,8 +190,8 @@ incident-memory/
 
 ## Data and access
 
-- The issue panel and comments only appear on Jira Service Management projects, and only incident issue types get a memory or a comment.
-- Comments and the issue panel are visible to whoever can see the incident.
+- Only incident issue types get a memory or a comment. The issue panel only appears on Jira Service Management projects.
+- Comments are internal notes on Jira Service Management: agents see them, customers do not. The issue panel is visible to agents who can see the incident.
 - The Rovo agent and MCP tools read Jira as the app (Forge documents `asUser()` for UI Kit modules only). Anyone who can use Rovo on the site can ask for incident memories (symptom, failed attempts, root cause, fix, fixer). Install it where incident knowledge may be shared with everyone who uses Rovo.
 - AI spend guard: the app prices the tokens each Forge LLM call reports. At $1 in a calendar month (Forge variable `LLM_ALERT_USD`) Jira emails the admins who opened the admin page; at $5 (`LLM_STOP_USD`) it emails again and stops AI calls until next month. The admin page shows the month's spend and has a "Send test alert" button. Jira only sends the email if outgoing mail is on for the site.
 - With `LLM_ENABLED=false` (Forge variable), no AI calls are made: summaries use a basic heuristic and matching uses keywords only. The admin page can re-summarize those memories once the AI is back on.
@@ -201,7 +202,7 @@ Atlassian asks connector apps to document the following.
 
 - **Data scope:** one `atlassian:document` per resolved incident that Incident Memory has summarized. Content: incident key and title, symptom, what was tried and failed, root cause, fix, who fixed it (display name), keywords. Each document is associated with its Jira incident (`issueIdOrKeys`). Source data comes only from the same Jira site; nothing is fetched from outside Atlassian.
 - **Permissions:** documents are visible to the whole workspace (`ATLASSIAN_WORKSPACE`). They summarize incidents on the same site, which are normally visible to the IT team. `replicatesPermissions` is `false`; do not connect the connector if incident content must stay restricted to specific projects.
-- **Sync behaviour:** `upsert`. On connect, all saved memories are sent (batches of 100). After that, each newly resolved incident is sent right after its memory is saved (incremental). A re-resolved incident replaces its document (`updateSequenceNumber` is the resolution time).
+- **Sync behaviour:** `upsert`. On connect, all saved memories are sent (batches of 100). After that, each newly resolved incident is sent right after its memory is saved (incremental). An incident that is reopened and resolved again keeps its first memory.
 - **Data deletion:** disconnecting the connector deletes its data from Teamwork Graph (handled by Atlassian). Uninstalling the app removes Forge storage per Atlassian's retention policy.
 - **Customer controls:** an org admin connects or disconnects the connector in Atlassian Administration. The app works fully without it.
 

@@ -140,6 +140,7 @@ const App = () => {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
     invoke('getPanel')
@@ -151,6 +152,7 @@ const App = () => {
   const refresh = async () => {
     setRefreshing(true);
     setError(null);
+    setNotice(null);
     const before = data?.analysis?.computedAt ?? null;
     try {
       const res = await invoke('refreshAnalysis');
@@ -161,6 +163,7 @@ const App = () => {
       if (res?.recent) {
         // Analyzed in the last couple of minutes; show that result instead of re-running.
         setData(await invoke('getPanel'));
+        setNotice('Already up to date. This was analyzed less than 2 minutes ago.');
         return;
       }
       for (let i = 0; i < 30; i += 1) {
@@ -195,6 +198,11 @@ const App = () => {
   const { analysis, memory } = data;
   return (
     <Stack space="space.200">
+      {notice ? (
+        <SectionMessage appearance="information">
+          <Text>{notice}</Text>
+        </SectionMessage>
+      ) : null}
       {error ? (
         <SectionMessage appearance="warning">
           <Text>{error}</Text>

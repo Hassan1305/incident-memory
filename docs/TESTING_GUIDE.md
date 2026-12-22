@@ -1,6 +1,6 @@
 # Incident Memory: testing guide for judges
 
-Time needed: about 10 minutes. Everything below was tested on a brand-new free Jira site.
+Time needed: about 10 minutes. Steps 1 to 5 work on a brand-new free Jira site. Steps 6 to 8 need the features named in each step.
 
 ## 1. Install
 
@@ -39,7 +39,7 @@ Tip: create a second, unrelated incident the same way (for example a login error
 1. Create another **Incident**:
    - Summary: `Checkout payments timing out, database connections maxed out`
    - Description: `About 15% of payments fail. Logs: "could not get connection within 5000ms".`
-2. Within a few seconds the app comments with:
+2. Within a few seconds the app adds an internal note (customers do not see it) with:
    - the past incident as a match, with a percentage and **why it is similar**,
    - **Tried and failed**: the restart and the read replica (so you don't repeat them),
    - the **fix** and **who fixed it**,
@@ -49,7 +49,7 @@ Tip: create a second, unrelated incident the same way (for example a login error
 
 1. On the new incident, click **Incident Memory** under the title (or the Apps icon, then Incident Memory).
 2. You see match cards with a confidence label, failed attempts, fix and fixer, plus the recent changes.
-3. Click **Refresh**. The analysis runs in the background and the "Analyzed ... UTC" time updates within about 10 to 60 seconds.
+3. Click **Refresh**. The analysis runs in the background and the "Analyzed ... UTC" time updates within about 10 to 60 seconds. If the last analysis is less than 2 minutes old, the panel says it is already up to date instead (this saves AI cost).
 
 ## 6. "What changed" (optional)
 

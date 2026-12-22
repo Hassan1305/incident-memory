@@ -2,6 +2,7 @@ import { Queue } from '@forge/events';
 import { kvs } from '@forge/kvs';
 import { buildMemory } from '../lib/memoryBuilder';
 import { analyzeIncident } from '../lib/analysis';
+import { analyzeAndComment } from '../lib/incidentComment';
 import { getIssue, adfToText, searchJqlAll, getIncidentTypeNames, RESOLVED_JQL } from '../lib/jira';
 import { getIncidentSummary } from '../lib/memoryStore';
 
@@ -12,6 +13,13 @@ const queue = new Queue({ key: JOB_QUEUE });
 
 const PUSH_BATCH = 50; // max events per push
 const LLM_CONCURRENCY = { key: 'llm', limit: 2 }; // keep well under the LLM rate limits
+// New incidents get their own slots, so a running backfill never delays them.
+const LIVE_CONCURRENCY = { key: 'llm-live', limit: 2 };
+
+const concurrencyFor = (type) => {
+  if (type === 'scan') return {};
+  return { concurrency: type === 'comment' ? LIVE_CONCURRENCY : LLM_CONCURRENCY };
+};
 
 export const BACKFILL_STATUS_KEY = 'backfill-status';
 const BACKFILL_DAYS = 365;
@@ -24,7 +32,7 @@ export const enqueueJobs = async (jobs) => {
       jobs.slice(i, i + PUSH_BATCH).map(({ delayInSeconds, ...body }) => ({
         body,
         ...(delayInSeconds ? { delayInSeconds } : {}),
-        ...(body.type === 'scan' ? {} : { concurrency: LLM_CONCURRENCY }),
+        ...concurrencyFor(body.type),
       }))
     );
   }
@@ -106,6 +114,9 @@ export const handleJob = async (event) => {
       if (!result.saved) console.log(`summarize skipped ${job.issueRef}: ${result.reason}`);
       return;
     }
+    case 'comment':
+      await analyzeAndComment(await loadIncident(job.issueRef));
+      return;
     case 'analyze': {
       const incident = await loadIncident(job.issueRef);
       await analyzeIncident(incident);
