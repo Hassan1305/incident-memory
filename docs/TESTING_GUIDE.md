@@ -19,7 +19,7 @@ You need a Jira Service Management project with an **Incident** issue type. Skip
 3. Any name and key, for example `Ops Test` / `OPS`. Pick any team type.
 4. **New sites only:** a brand-new Jira site has no resolutions, and Jira's Resolve dialog requires one. As a Jira admin, go to **Settings (gear icon) > Work items > Resolutions**, type `Done` under Add New Resolution, and click **Add**. Skip this if the list already has entries.
 
-Refresh the admin page: Setup check should now show "Ready. Incident issue types: [System] Incident".
+Refresh the admin page: Setup check should now show "Ready" for both **Incident issue types** and **Resolutions**.
 
 ## 3. Teach it one past incident (2 minutes)
 

@@ -131,6 +131,18 @@ const Admin = () => {
               : 'No incident issue type yet. Create a Jira Service Management project from an IT service management template; it adds an "Incident" type.'}
           </Text>
         </Inline>
+        {status.setup?.resolutions ? (
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Lozenge appearance={status.setup.resolutions.length ? 'success' : 'removed'}>
+              {status.setup.resolutions.length ? 'Ready' : 'Missing'}
+            </Lozenge>
+            <Text>
+              {status.setup.resolutions.length
+                ? `Resolutions: ${status.setup.resolutions.join(', ')}`
+                : 'No resolutions on this site yet, so Jira may not let you resolve incidents. Add one named "Done" under Settings (gear icon) > Work items > Resolutions.'}
+            </Text>
+          </Inline>
+        ) : null}
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Lozenge appearance={status.setup?.changeTypes?.length ? 'success' : 'default'}>
             {status.setup?.changeTypes?.length ? 'Ready' : 'Optional'}

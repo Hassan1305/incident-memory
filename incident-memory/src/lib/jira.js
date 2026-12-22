@@ -89,6 +89,16 @@ export const getIncidentTypeNames = () => getIssueTypeNames(isIncidentType);
 export const isChangeType = (name = '') => /^(\[System\] )?Change$/i.test(name.trim());
 export const getChangeTypeNames = () => getIssueTypeNames(isChangeType);
 
+// Names of all resolutions on the site. New Jira sites start with none, and then
+// Jira's Resolve dialog cannot be completed.
+export const getResolutionNames = async () => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/resolution/search?maxResults=50`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`GET resolution failed: ${res.status}`);
+  return ((await res.json()).values ?? []).map((r) => r.name);
+};
+
 // Map of field name -> field id, e.g. "Change start date" -> "customfield_10008".
 export const getFieldIdsByName = async (names) => {
   const res = await api.asApp().requestJira(route`/rest/api/3/field`, {

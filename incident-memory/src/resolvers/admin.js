@@ -2,7 +2,7 @@ import Resolver from '@forge/resolver';
 import { enqueueJobs, getBackfillStatus } from '../queue/jobs';
 import { listRecentIncidentSummaries } from '../lib/memoryStore';
 import { getConnectionId } from '../lib/graphConnector';
-import { getIncidentTypeNames, getChangeTypeNames } from '../lib/jira';
+import { getIncidentTypeNames, getChangeTypeNames, getResolutionNames } from '../lib/jira';
 import { isLlmEnabled } from '../lib/llmConfig';
 import {
   canUseLlm,
@@ -22,12 +22,17 @@ const resolver = new Resolver();
 resolver.define('getAdminStatus', async ({ context }) => {
   // Only admins can open this page; whoever does gets the AI spend alert emails.
   await addAlertRecipient(context?.accountId);
-  const [status, records, connectionId, incidentTypes, changeTypes, spend, llmAllowed, recipients] = await Promise.all([
+  const [status, records, connectionId, incidentTypes, changeTypes, resolutions, spend, llmAllowed, recipients] = await Promise.all([
     getBackfillStatus(),
     listRecentIncidentSummaries(1000),
     getConnectionId(),
     getIncidentTypeNames().catch(() => []),
     getChangeTypeNames().catch(() => []),
+    // null means unknown, so a failed check does not show a false warning.
+    getResolutionNames().catch((err) => {
+      console.error('could not read resolutions', err?.message);
+      return null;
+    }),
     getMonthSpend(),
     canUseLlm(),
     getAlertRecipients(),
@@ -60,7 +65,7 @@ resolver.define('getAdminStatus', async ({ context }) => {
       recipients: recipients.length,
     },
     // What this site has, so admins know what will work.
-    setup: { incidentTypes, changeTypes },
+    setup: { incidentTypes, changeTypes, resolutions },
   };
 });
 
