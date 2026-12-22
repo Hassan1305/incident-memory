@@ -1,7 +1,7 @@
 ---
 name: incident-memory
 description: Use the Incident Memory MCP tools to answer "have we seen this incident before?", find what was tried and failed on similar past incidents, the fix and who fixed it, and list changes made shortly before an incident in Jira Service Management.
-license: See TERMS.md in the Incident Memory repository
+license: MIT
 compatibility: Needs the Incident Memory Forge app installed on a Jira Service Management site, with its MCP tools exposed to external clients by a site admin.
 metadata:
   app: Incident Memory

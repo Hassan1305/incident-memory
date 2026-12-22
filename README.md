@@ -173,4 +173,4 @@ Atlassian asks connector apps to document the following.
 
 ## License
 
-Copyright 2026 Hassan Nawaz Khan. Built for Atlassian Codegeist 2026. See [TERMS.md](TERMS.md).
+[MIT](LICENSE). Copyright 2026 Hassan Nawaz Khan and Bilal Walker. Built for Atlassian Codegeist 2026. Use of the installed app is covered by [TERMS.md](TERMS.md).
